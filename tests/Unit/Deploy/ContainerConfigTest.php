@@ -408,8 +408,9 @@ final class ContainerConfigTest extends TestCase
     {
         $docker = self::read('Dockerfile');
         self::assertSame(1, preg_match('~^FROM \S+ AS php-base\n(.*?)(?=^FROM |\z)~ms', $docker, $m));
-        $group = strpos($m[1], 'addgroup -S -g 101 fcgi-nginx');
-        $upgrade = strpos($m[1], 'apk upgrade');
+        $commands = (string) preg_replace('~^#.*\n~m', '', $m[1]); // comments may name either step
+        $group = strpos($commands, 'addgroup -S -g 101 fcgi-nginx');
+        $upgrade = strpos($commands, 'apk upgrade');
         self::assertIsInt($group, 'php-base creates the socket group with gid 101');
         self::assertIsInt($upgrade, 'php-base upgrades Alpine packages');
         self::assertLessThan($upgrade, $group, 'the socket group exists before apk upgrade runs');
