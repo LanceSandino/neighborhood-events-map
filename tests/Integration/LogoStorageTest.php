@@ -304,7 +304,9 @@ final class LogoStorageTest extends AppTestCase
 
     private static function lastMail(): Email
     {
-        $mail = self::getMailerMessage();
+        // Symfony 8.2 keeps the mail of every earlier request of the test, so the newest one is the last.
+        $messages = self::getMailerMessages();
+        $mail = end($messages);
         self::assertInstanceOf(Email::class, $mail);
 
         return $mail;

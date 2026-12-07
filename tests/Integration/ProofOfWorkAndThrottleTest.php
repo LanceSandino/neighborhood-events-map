@@ -100,12 +100,13 @@ final class ProofOfWorkAndThrottleTest extends AppTestCase
             $this->send($this->solvePow('login'), 'flood@example.test');
             self::assertSame(202, $this->code());
         }
+        $sent = \count(self::getMailerMessages());
         $r = $this->send($this->solvePow('login'), 'flood@example.test');
         self::assertSame(429, $this->code());
         self::assertSame('rate_limited', $r['error']['code']);
         self::assertSame((string) $r['error']['retry_after'], $this->client->getResponse()->headers->get('Retry-After'));
         self::assertGreaterThan(890, $r['error']['retry_after']);
-        self::assertCount(0, self::getMailerMessages());
+        self::assertCount($sent, self::getMailerMessages(), 'no new mail');
         // A different email from the same IP is still allowed (until the per-IP cap).
         $this->send($this->solvePow('login'), 'neighbor@example.test');
         self::assertSame(202, $this->code());

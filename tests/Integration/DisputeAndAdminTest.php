@@ -40,6 +40,7 @@ final class DisputeAndAdminTest extends AppTestCase
     public function testDisputeNeedsPowStoresTicketAndEmailsOrganizerWithoutRevealingOwner(): void
     {
         $id = $this->claimed();
+        $sent = \count(self::getMailerMessages());
         $this->json('POST', '/api/disputes', ['address_id' => $id, 'house_number' => $this->byId($id)['house_number'], 'reporter_email' => 'real@example.test', 'reason' => $this->reason()]);
         self::assertSame(400, $this->code());
 
@@ -51,7 +52,7 @@ final class DisputeAndAdminTest extends AppTestCase
         self::assertSame(201, $this->code(), json_encode($r));
         self::assertSame('D-000001', $r['ticket']);
         self::assertStringNotContainsString('squatter', json_encode($r));
-        $mail = self::getMailerMessages();
+        $mail = \array_slice(self::getMailerMessages(), $sent);
         self::assertCount(1, $mail);
         \assert($mail[0] instanceof Email);
         self::assertSame('organizer@example.test', $mail[0]->getTo()[0]->getAddress());

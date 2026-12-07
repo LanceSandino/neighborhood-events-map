@@ -10,7 +10,7 @@ A small, self-hosted map of the homes taking part in neighborhood events, for **
 | Status on the visitor's clock | handing out, paused, out of candy, done | lights on, later tonight, off tonight, done for the season | open now, opens at, paused or sold out today, closed |
 | Organizer checklist | [event day](docs/runbooks/event-day.md) | [Christmas lights](docs/runbooks/christmas-lights.md) | [garage sale](docs/runbooks/garage-sale.md) |
 
-**Status:** `0.19.6-beta.1` (pre-release; PHP 8.5, Symfony 8.1, PostgreSQL 18) — feature-complete beta with light and dark appearance; see [docs/quality/test-report.md](docs/quality/test-report.md) for what ran on this release. **Not production-approved yet**: see [Before going live](#before-going-live).
+**Status:** `0.19.6-beta.1` (pre-release; PHP 8.5, Symfony 8.2, PostgreSQL 18) — feature-complete beta with light and dark appearance; see [docs/quality/test-report.md](docs/quality/test-report.md) for what ran on this release. **Not production-approved yet**: see [Before going live](#before-going-live).
 
 | | Desktop | Phone | Phone, dark |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Screenshots use the **fictional** “Maple Hollow” demo community (invented ho
 - **Organizers:** setup checklist, events (prepare one as a draft with its dates, tentative dates or dates to be announced, preview it, announce it, open it; events close by themselves after their last day, or close one earlier — it moves under Past events and next year's is created hidden with tentative dates —; choose the default event, archive, export or delete an old event's listings), community settings and branding (each event's own branding — emoji, headline, intro, colours, About text — and access, who may come, under Events), zones, Leaflet.draw boundary & zone editor with GeoJSON import/export and approval gate, address registry (CSV import, manual add/edit — coordinates are never guessed), claim transfer/unclaim, listing hide/unhide, review requests, audit log, private CSV export.
 - **Safety:** browser SHA-256 proof-of-work + persistent PostgreSQL rate limits on every email-sending endpoint, honeypot fields, a sign-in reply that is identical in content and timing for known and unknown emails, nginx request limits, CSRF + Origin checks, strict CSP (no inline script/style), atomic “first verified email wins” claims enforced by a database primary key, owner-scoped resident queries, a per-resident home limit, server-side point-in-polygon geofencing, no public address roster, tokens never logged, hardened least-privilege containers. Audit and hardening results: [docs/security/hardening-report.md](docs/security/hardening-report.md).
 
-Built with **PHP 8.5 / Symfony 8.1, PostgreSQL 18, Twig, vanilla JavaScript/CSS, Leaflet (OpenStreetMap tiles), Docker Compose**. No PostGIS, no Node build step, no paid services.
+Built with **PHP 8.5 / Symfony 8.2, PostgreSQL 18, Twig, vanilla JavaScript/CSS, Leaflet (OpenStreetMap tiles), Docker Compose**. No PostGIS, no Node build step, no paid services.
 
 ## Quick start (local, ~10 minutes)
 

@@ -4,7 +4,7 @@
  *     light and dark (prefers-color-scheme), with a tiny static server over the repository root so the sheet's
  *     <use href="…/icons.svg#…"> references load as they would on the site. Design tooling only; the app does not use it.
  *     Run it in the Playwright image with the e2e packages installed in the working directory, for example:
- *       docker run --rm -v "$PWD":/work -w /work/tests/e2e mcr.microsoft.com/playwright:v1.64.1-noble \
+ *       docker run --rm -v "$PWD":/work -w /work/tests/e2e mcr.microsoft.com/playwright:v1.65.1-noble \
  *         /bin/bash -c "npm ci --no-audit --no-fund >/dev/null && node /work/docs/design/icons-preview-render.mjs /work"
  *     (playwright is resolved from the working directory). Optional third and later arguments: "page=<path>" to render
  *     another page, "zoom=<selector>|<selector>" to also save close-ups of elements at "scale=<n>" (default 3) for checking small sizes.

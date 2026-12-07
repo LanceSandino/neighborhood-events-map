@@ -41,6 +41,7 @@ final class AbuseHardeningTest extends AppTestCase
         $this->confirm($this->requestLink('owner@example.test', ['address' => $this->byId($id), 'listing' => self::listing()]));
         $this->client->getCookieJar()->clear();
         $before = $this->buckets();
+        $sent = \count(self::getMailerMessages());
 
         $this->linkRequest('other@example.test', ['address' => $this->byId($id), 'listing' => self::listing()]);
         self::assertSame(409, $this->code());
@@ -51,7 +52,7 @@ final class AbuseHardeningTest extends AppTestCase
         self::assertSame($before['link_global'], $after['link_global'], 'no mail was sent, so the global budget is untouched');
         self::assertSame($before['link_email'], $after['link_email']);
         self::assertSame($before['link_ip'] + 2, $after['link_ip'], 'every attempt still counts against the client');
-        self::assertCount(0, self::getMailerMessages());
+        self::assertCount($sent, self::getMailerMessages(), 'no new mail');
     }
 
     public function testRegistryAddressTextIsNotEchoedForAnAddressId(): void
@@ -220,11 +221,12 @@ final class AbuseHardeningTest extends AppTestCase
     public function testHoneypotReviewRequestsStoreAndSendNothing(): void
     {
         $id = $this->claimedHome();
+        $sent = \count(self::getMailerMessages());
         $r = $this->dispute($id, str_repeat('Buy cheap pills at our shop, best prices online. ', 6), ['website' => 'http://spam.example']);
         self::assertSame(201, $this->code());
         self::assertMatchesRegularExpression('~^D-\d{6}$~', $r['ticket']);
         self::assertSame(0, (int) $this->db()->fetchOne('SELECT COUNT(*) FROM disputes'));
-        self::assertCount(0, self::getMailerMessages(), 'no notice was emailed for this request');
+        self::assertCount($sent, self::getMailerMessages(), 'no notice was emailed for this request');
     }
 
     public function testResidentListingSavesAreRateLimitedPerAccount(): void
