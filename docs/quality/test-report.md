@@ -1,6 +1,22 @@
 # Test and verification report
 
-## Latest run — 2026-11-25, release 0.19.5-beta.1
+## Latest run — 2026-12-06, release 0.19.6-beta.1
+
+Security release (CU-20261206-01): BusyBox 1.37.0-r32, OpenSSL 3.5.10 and libxml2 2.13.9-r5 in both runtime images; the PHP socket group is created before `apk upgrade` (D-20261206-01). No migration.
+
+| Gate | Result |
+|---|---|
+| New checks (`testTheSocketGroupKeepsGid101BeforeAlpineUpgrades`, `testRuntimeImagesNameTheDecember2026AlpineFixes`, `testRuntimeImagesNameTheFixedLibxml2`) | Fail on 0.19.5-beta.1's Dockerfile; pass with the fix |
+| PHPUnit with coverage (dev image, PostgreSQL 18.7) | **OK — 725 tests**; lines 95.81 % |
+| PHPStan level 6 / `composer audit --locked` / migrations up-down-up | Clean / no advisories / passed |
+| node:test / importer tests / `npm audit` (e2e tools) | 69 passed / 49 passed / 0 vulnerabilities |
+| Image ids | app runs as www-data (82) in fcgi-nginx (101); klogd is 100:102; nginx runs as 101; /run/php is 82:101 in both |
+| Trivy on local prod builds, HIGH/CRITICAL, fixed only | App image **0**; nginx image **0** |
+| `bin/smoke-prod-image.sh nhmsec-app nhmsec-nginx t` | **Passed** |
+| Trivy, PostgreSQL check | **14**: BusyBox, OpenSSL and libxml2 in Docker's postgres:18-alpine, also in its newest digest (not rebuilt since 2026-11-18) |
+| CI on the pull request | see its checks |
+
+## Run — 2026-11-25, release 0.19.5-beta.1
 
 Security release (CU-20261125-01): PHP 8.5.13, Twig 3.31.1, libxml2 2.13.9-r3 in both runtime images, Symfony 8.1.12. No migration.
 

@@ -1811,4 +1811,14 @@ so their `commit_ref` reads `consolidated`.
   commit_ref: "chore/dependabot-20261125"
   author: "Lance Sandino"
   timestamp: "2026-11-26T01:10:00Z"
+- id: CU-20261206-01
+  type: security
+  title: "0.19.6-beta.1: BusyBox 1.37.0-r32, OpenSSL 3.5.10 and libxml2 2.13.9-r5; the socket group is created before Alpine upgrades"
+  description: "The daily Security checks failed from 2026-12-03: the published app and nginx images (:latest = 0.19.5-beta.1, and :edge) carried 15 and 13 fixed HIGH findings — BusyBox 1.37.0-r31 (CVE-2026-140044, busybox, busybox-binsh, ssl_client), OpenSSL 3.5.9 (CVE-2026-107494, CVE-2026-124709; libcrypto3, libssl3, openssl) and libxml2 2.13.9-r3 (CVE-2026-86138 to -86143 fixed in r4, CVE-2026-11979 in r5). Rebuilding was also broken: BusyBox 1.37.0-r32's post-upgrade script adds a klogd user and group with the next free system ids (uid 100, gid 101), so `apk upgrade` in php-base took gid 101 and the later `addgroup -S -g 101 fcgi-nginx` failed — every CI run of a Dependabot pull request from 2026-12-07 failed its e2e image build this way. Changes: php-base creates fcgi-nginx (gid 101) before `apk upgrade` (D-20261206-01), so klogd gets uid 100 / gid 102 and www-data stays 82 in group 101; both runtime stages name floors busybox>=1.37.0-r32, ssl_client>=1.37.0-r32, libcrypto3>=3.5.10-r0, libssl3>=3.5.10-r0 and libxml2>=2.13.9-r5. The base image digests are unchanged (php:8.5-fpm-alpine 8.5.13 and nginx-unprivileged 1.31-alpine are still Docker's newest). PostgreSQL: Docker's postgres:18-alpine has not been rebuilt since 2026-11-18 (0115267a…, same packages as the pinned 10187334…), so the PostgreSQL scans now report 14 HIGH (BusyBox, OpenSSL and libxml2) instead of D-20261125-01's one; compose.yaml keeps its digest and the owner decides whether to keep accepting it until Docker rebuilds. Local results on a Linux build host: the three new tests failed on 0.19.5-beta.1's Dockerfile and pass now; PHPUnit 725 tests (lines 95.81 %), PHPStan clean, composer audit clean, migrations up/down/up, node:test 69, importer tests 49, npm audit 0, Trivy app 0 and nginx 0 (HIGH/CRITICAL, fixed only), bin/smoke-prod-image.sh passed. No migration."
+  impact: low
+  affected_modules: ["Dockerfile", "tests/Unit/Deploy/ContainerConfigTest.php", "VERSION", "README.md", "CHANGELOG.md", "DECISIONS.md", "docs/quality/test-report.md"]
+  related_tests: ["tests/Unit/Deploy/ContainerConfigTest.php: testTheSocketGroupKeepsGid101BeforeAlpineUpgrades, testRuntimeImagesNameTheDecember2026AlpineFixes, testRuntimeImagesNameTheFixedLibxml2", "bin/smoke-prod-image.sh", "Trivy image scan (CI and daily): app and nginx 0"]
+  commit_ref: "security/0.19.6"
+  author: "Lance Sandino"
+  timestamp: "2026-12-07T03:00:00Z"
 ```

@@ -6,6 +6,13 @@ Engineering change records (with regression-test anchors) live in `CHANGES.md`.
 
 ## [Unreleased]
 
+## [0.19.6-beta.1] - 2026-12-06
+
+A security update. Nothing changes on the site: your events, homes and accounts stay exactly as they are.
+
+### Security
+- The site's system libraries have December's fixes: BusyBox (CVE-2026-140044), OpenSSL (CVE-2026-107494, CVE-2026-124709) and the XML library (CVE-2026-11979 and six more).
+
 ### Changed
 - Behind-the-scenes updates to the database library and the developer tools. Nothing changes on the site.
 
