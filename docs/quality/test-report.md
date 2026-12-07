@@ -1,6 +1,18 @@
 # Test and verification report
 
-## Latest run — 2026-12-06, release 0.19.6-beta.1
+## Latest run — 2026-12-06, release 0.19.7-beta.1
+
+Maintenance release (CU-20261206-02): Symfony 8.2 for every `symfony/*` package, Mailpit 1.34.1, actions/setup-node 7.2.0, @playwright/test 1.65.1 and @axe-core/playwright 4.14.1. No migration.
+
+| Gate | Result |
+|---|---|
+| PHPUnit with coverage (dev image, PostgreSQL 18.7) | **OK — 725 tests, 18129 assertions**; lines 95.81 %; no deprecations |
+| PHPStan level 6 / `composer audit --locked` / migrations up-down-up | Clean / no advisories / passed |
+| node:test / importer tests / `npm audit` (e2e tools) | 69 passed / 49 passed / 0 vulnerabilities |
+| `bin/smoke-prod-image.sh` on local prod builds | **Passed** |
+| CI on pull request #63 | php, js-and-python, e2e (Playwright 1.65.1) and CodeQL passed; images: app **0**, nginx **0**; PostgreSQL scan **14** (Docker's postgres:18-alpine, accepted in D-20261206-02) |
+
+## Run — 2026-12-06, release 0.19.6-beta.1
 
 Security release (CU-20261206-01): BusyBox 1.37.0-r32, OpenSSL 3.5.10 and libxml2 2.13.9-r5 in both runtime images; the PHP socket group is created before `apk upgrade` (D-20261206-01). No migration.
 

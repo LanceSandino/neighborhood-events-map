@@ -6,8 +6,12 @@ Engineering change records (with regression-test anchors) live in `CHANGES.md`.
 
 ## [Unreleased]
 
+## [0.19.7-beta.1] - 2026-12-06
+
+A maintenance update. Nothing changes on the site: your events, homes and accounts stay exactly as they are.
+
 ### Changed
-- Behind-the-scenes updates to the framework and the developer tools. Nothing changes on the site.
+- The site runs on the newest version of its framework, Symfony 8.2, and its developer tools are up to date.
 
 ## [0.19.6-beta.1] - 2026-12-06
 
