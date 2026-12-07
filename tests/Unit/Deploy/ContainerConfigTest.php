@@ -386,13 +386,47 @@ final class ContainerConfigTest extends TestCase
         }
     }
 
-    /** libxml2 2.13.9-r3 (CVE-2026-86144): named in both runtime stages, so no build cache can bring 2.13.9-r2 back. */
+    /**
+     * libxml2 2.13.9-r5 (CVE-2026-86144 in r3; CVE-2026-86138 to -86143 in r4; CVE-2026-11979 in r5): named in both
+     * runtime stages, so no build cache can bring an older libxml2 back.
+     */
     public function testRuntimeImagesNameTheFixedLibxml2(): void
     {
         $docker = self::read('Dockerfile');
         foreach (['php-base', 'nginx'] as $stage) {
             self::assertSame(1, preg_match('~^FROM \S+ AS '.$stage.'\n(.*?)(?=^FROM |\z)~ms', $docker, $m), $stage);
-            self::assertMatchesRegularExpression("~apk add --no-cache [^\n]*'libxml2>=2\\.13\\.9-r3'~", $m[1], $stage);
+            self::assertMatchesRegularExpression("~apk add --no-cache [^\n]*'libxml2>=2\\.13\\.9-r5'~", $m[1], $stage);
+        }
+    }
+
+    /**
+     * BusyBox 1.37.0-r32's upgrade script adds a klogd user and group with the next free system ids (uid 100, gid 101),
+     * which took the socket group's gid 101 and broke every rebuild. The socket group is created before `apk upgrade`
+     * so it keeps gid 101 and klogd gets another one.
+     */
+    public function testTheSocketGroupKeepsGid101BeforeAlpineUpgrades(): void
+    {
+        $docker = self::read('Dockerfile');
+        self::assertSame(1, preg_match('~^FROM \S+ AS php-base\n(.*?)(?=^FROM |\z)~ms', $docker, $m));
+        $group = strpos($m[1], 'addgroup -S -g 101 fcgi-nginx');
+        $upgrade = strpos($m[1], 'apk upgrade');
+        self::assertIsInt($group, 'php-base creates the socket group with gid 101');
+        self::assertIsInt($upgrade, 'php-base upgrades Alpine packages');
+        self::assertLessThan($upgrade, $group, 'the socket group exists before apk upgrade runs');
+    }
+
+    /**
+     * Alpine's December 2026 fixes the pinned base images lack: BusyBox 1.37.0-r32 (CVE-2026-140044, busybox and its
+     * ssl_client) and OpenSSL 3.5.10 (CVE-2026-107494, CVE-2026-124709). Named in both runtime stages.
+     */
+    public function testRuntimeImagesNameTheDecember2026AlpineFixes(): void
+    {
+        $docker = self::read('Dockerfile');
+        foreach (['php-base', 'nginx'] as $stage) {
+            self::assertSame(1, preg_match('~^FROM \S+ AS '.$stage.'\n(.*?)(?=^FROM |\z)~ms', $docker, $m), $stage);
+            foreach (["'busybox>=1.37.0-r32'", "'ssl_client>=1.37.0-r32'", "'libcrypto3>=3.5.10-r0'", "'libssl3>=3.5.10-r0'"] as $floor) {
+                self::assertMatchesRegularExpression('~apk add --no-cache [^\n]*'.preg_quote($floor, '~').'~', $m[1], $stage.' '.$floor);
+            }
         }
     }
 

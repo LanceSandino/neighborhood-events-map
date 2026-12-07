@@ -8,9 +8,13 @@ FROM php:8.5-fpm-alpine@sha256:51414d5291758fe27f58a64c7e8a078465d32cc7dcef7bda8
 # OPcache is part of PHP itself since 8.5 (no extension to install). `apk upgrade` takes Alpine's security fixes
 # that the pinned base image does not carry yet (e.g. brotli 1.2.1 for CVE-2026-111497); CI's image scan fails on
 # any fixed HIGH/CRITICAL package left behind. A floor names a fix the base image lacks (zlib 1.4, CVE-2026-4738;
-# libpq 18.7, CVE-2026-116304; libxml2 2.13.9-r3, CVE-2026-86144), so a build cache cannot answer with an older layer.
-RUN apk upgrade --no-cache \
- && apk add --no-cache 'zlib>=1.4-r0' 'libxml2>=2.13.9-r3' \
+# libpq 18.7, CVE-2026-116304; libxml2 2.13.9-r5, CVE-2026-86138 to -86144 and CVE-2026-11979; BusyBox 1.37.0-r32,
+# CVE-2026-140044; OpenSSL 3.5.10, CVE-2026-107494 and CVE-2026-124709), so a build cache cannot answer with an older layer.
+# The socket group (gid 101, see below) is created first: BusyBox 1.37.0-r32's upgrade adds a klogd user and group with
+# the next free system ids, which would otherwise take gid 101.
+RUN addgroup -S -g 101 fcgi-nginx \
+ && apk upgrade --no-cache \
+ && apk add --no-cache 'zlib>=1.4-r0' 'libxml2>=2.13.9-r5' 'busybox>=1.37.0-r32' 'ssl_client>=1.37.0-r32' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
  && apk add --no-cache icu-libs 'libpq>=18.7-r0' libzip fcgi tzdata \
  && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev postgresql-dev libzip-dev linux-headers \
  && docker-php-ext-install -j"$(nproc)" intl pdo_pgsql pcntl zip \
@@ -21,8 +25,8 @@ COPY docker/php/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-app.conf
 COPY --chmod=0755 docker/php/entrypoint.sh /usr/local/bin/app-entrypoint
 COPY --chmod=0755 docker/php/healthcheck.sh /usr/local/bin/app-healthcheck
 # PHP-FPM listens only on Unix sockets in /run/php (a volume shared with nginx, whose user is uid/gid 101):
-# www-data joins gid 101 so the sockets can be handed to that group with mode 0660.
-RUN addgroup -S -g 101 fcgi-nginx && addgroup www-data fcgi-nginx \
+# www-data joins gid 101 (fcgi-nginx, created in the first step) so the sockets can be handed to that group with mode 0660.
+RUN addgroup www-data fcgi-nginx \
  && install -d -o www-data -g fcgi-nginx -m 0750 /run/php
 ENV COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_NO_INTERACTION=1 \
     FPM_MAX_CHILDREN=12 FPM_START_SERVERS=3 FPM_MIN_SPARE=2 FPM_MAX_SPARE=6 FPM_MAIL_MAX_CHILDREN=4 FPM_UPLOAD_MAX_CHILDREN=2
@@ -74,7 +78,7 @@ COPY --from=prod /app/public /app/public
 USER root
 # Alpine security fixes newer than the pinned base image, with the same floor (see the php-base stage).
 RUN apk upgrade --no-cache \
- && apk add --no-cache 'zlib>=1.4-r0' 'libxml2>=2.13.9-r3' \
+ && apk add --no-cache 'zlib>=1.4-r0' 'libxml2>=2.13.9-r5' 'busybox>=1.37.0-r32' 'ssl_client>=1.37.0-r32' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
  && install -d -o 82 -g 101 -m 0750 /run/php
 USER 101
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 CMD wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1
