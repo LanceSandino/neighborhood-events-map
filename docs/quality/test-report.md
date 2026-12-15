@@ -1,6 +1,27 @@
 # Test and verification report
 
-## Latest run — 2026-12-06, release 0.19.7-beta.1
+## Latest run — 2026-12-14, release 0.19.8-beta.1
+
+Security and maintenance release (CU-20261214-01 to -03): SQLite 3.54.1 in the app image, Docker's 2026-12-10 postgres:18-alpine pinned by digest (D-20261214-02), Symfony 8.2.1, PHPUnit 13.5.2, Playwright 1.65.2, and an end-to-end suite that no longer depends on the day it runs (D-20261214-01). No migration.
+
+| Gate | Result |
+|---|---|
+| PHPUnit with coverage (dev image, PostgreSQL 18.7) | **OK — 738 tests**; lines 95.57 % |
+| PHPStan level 6 / `composer audit --locked` / migrations up-down-up | Clean / no advisories / passed |
+| node:test / importer tests / `npm audit` (e2e tools) | 69 passed / 49 passed / 0 vulnerabilities |
+| Trivy 0.76.1 on local prod builds, HIGH/CRITICAL, fixed only | App image **0**; nginx image **0**; PostgreSQL (the new digest) **0** |
+| `bin/smoke-prod-image.sh` on local prod builds | **Passed**, including the check that `src/Dev` is not in the image |
+| Playwright on freshly created stacks (`down -v`, no retries), real clock | **243 passed**, 2 skipped, 0 failed (22.7 min, `bin/e2e.sh --retries=0`) |
+| Playwright on freshly created stacks, the app container's clock on 2027-06-15 | **243 passed**, 2 skipped, 0 failed (17.9 min; PHP's `date()` read 2027-06-15) |
+| CI on the pull request | see its checks |
+
+### The run on a later clock
+
+The app container ran on 2027-06-15, after every demo season, through libfaketime (PHP's clock; PostgreSQL, nginx, Mailpit, Node and the browser kept the real time). The specs pin the browser clock and, through `X-Nhm-Test-Now`, the server's "now" for the same moment, so the seasons answer the same on any day. The earlier runs of this branch on a busy host found two other causes of failure, neither of them the clock. (1) The keyboard registration test (types.spec) picks a random pin spot, and a spot within 4 m of an address that an earlier test listed and released is refused with `pin_collision` (3 of 8 repeats on one stack); the test now nudges its pin and sends again (CU-20261214-04). (2) One run failed art.spec's logo upload with nginx's 429 while the host's load average was above 15, and one failed claim.spec:123 (Sign out everywhere: the other device reached `/login?next=%2Fme`, not `/login?expired=1`), the failure first seen on 2026-11-25 below, which has nothing to do with the clock: it passed in both final runs and is still unexplained.
+
+This settles the 2026-11-25 finding that the suite depended on the real date (lights.spec, sale.spec) and on the shifted clock (the day-scoped status dates).
+
+## Run — 2026-12-06, release 0.19.7-beta.1
 
 Maintenance release (CU-20261206-02): Symfony 8.2 for every `symfony/*` package, Mailpit 1.34.1, actions/setup-node 7.2.0, @playwright/test 1.65.1 and @axe-core/playwright 4.14.1. No migration.
 
