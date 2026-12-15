@@ -45,6 +45,38 @@ export function atLocal(date, hhmm, timezone) {
   return atEventTime({ date, timezone }, hhmm);
 }
 
+// The server's "now" follows the browser's pinned moment: every request the page makes to one of the stacks carries it in
+// X-Nhm-Test-Now, which the dev-only src/Dev/RequestClock.php honours (APP_TEST_CLOCK=1 in the stack's env file). The
+// fictional seasons therefore answer the same on any day the suite runs. bin/e2e.sh refuses to run a stack without the switch.
+const STACKS = [DEMO, VENTURA, LIGHTS, SALE].map((u) => new URL(u).origin);
+const pinned = new WeakMap(); // page -> { when, realAt }: the pinned instant and the real time it was pinned (the clock keeps running)
+
+/** Installs the browser clock at `when` and makes the server answer as of the same instant. */
+export async function installClock(page, when) {
+  await page.clock.install({ time: when });
+  await pinServer(page, when);
+}
+
+/** Moves the browser clock to `when` (it keeps running from there) and the server's "now" with it. */
+export async function setNow(page, when) {
+  await page.clock.setSystemTime(when);
+  await pinServer(page, when);
+}
+
+/** The header that makes the server's "now" the page's pinned moment, for `request.get(url, { headers: serverNow(page) })`. */
+export function serverNow(page) {
+  const p = pinned.get(page);
+  return p ? { 'x-nhm-test-now': new Date(p.when + (Date.now() - p.realAt)).toISOString() } : {};
+}
+
+async function pinServer(page, when) {
+  const first = !pinned.has(page);
+  pinned.set(page, { when: new Date(when).getTime(), realAt: Date.now() });
+  if (!first) return;
+  await page.route((url) => STACKS.includes(url.origin), (route) =>
+    route.continue({ headers: { ...route.request().headers(), ...serverNow(page) } }));
+}
+
 export function watchConsole(page) {
   const problems = [];
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });

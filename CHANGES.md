@@ -1831,4 +1831,45 @@ so their `commit_ref` reads `consolidated`.
   commit_ref: "chore/dependabot-20261206"
   author: "Lance Sandino"
   timestamp: "2026-12-07T04:00:00Z"
+
+- id: CU-20261214-01
+  type: fix
+  title: "The end-to-end suite no longer depends on the day it runs: the server's clock follows the browser's pinned moment"
+  description: "Since about 2026-12-13 CI's e2e job failed on every pull request: lights.spec.mjs counted 7 homes where it expected 9 and a deep-equality on the lit homes failed, because the specs pinned only the browser clock (page.clock) while the server hid the fictional homes whose nights had ended on its own real clock, so the demo season (Dec 1, 2026 - Jan 3, 2027) was drifting out from under the suite (the sale demo, April 10-11, 2027, would have followed). The app already reads time only through Symfony's clock service, so a development-only decorator, App\\Dev\\RequestClock, answers a request that carries X-Nhm-Test-Now (an ISO-8601 instant with an offset) as if that instant were now, and tests/e2e/specs/helpers.mjs installClock/setNow pin the browser clock and every request the page makes to one of the stacks to the same moment (the header keeps running with the page, and serverNow(page) gives the same header to request.get calls); the lights, sale, types and several-events specs use them, and the two registration tests that had no pin at all (lights and sale My house) now pin a night of their season, so their expected status dates no longer read the real date. Safety: the decorator is registered only under when@dev in config/services.yaml, honours the header only when APP_TEST_CLOCK=1 (compose.dev.yaml; CI writes it into the stack env files and bin/e2e.sh refuses to run a stack without it) and the kernel environment is dev; src/Dev is excluded from automatic service registration and from the images (.dockerignore), the production compose file has no such variable, and bin/smoke-prod-image.sh fails if src/Dev is in the production image. No production code path reads a time from a request. Proof of date independence: the same suite passes with the server's own clock moved to 2027-06-15, after every demo season (libfaketime in the app containers of all four stacks, outside the repository). D-20261214-01."
+  impact: low
+  affected_modules: ["src/Dev/RequestClock.php", "config/services.yaml", "compose.dev.yaml", ".dockerignore", ".github/workflows/ci.yml", "bin/e2e.sh", "bin/smoke-prod-image.sh", "tests/e2e/specs/helpers.mjs", "tests/e2e/specs/lights.spec.mjs", "tests/e2e/specs/sale.spec.mjs", "tests/e2e/specs/types.spec.mjs", "tests/e2e/specs/events.spec.mjs", "DECISIONS.md"]
+  related_tests: ["tests/Unit/Dev/RequestClockTest.php", "tests/e2e/specs/lights.spec.mjs", "tests/e2e/specs/sale.spec.mjs", "tests/e2e/specs/types.spec.mjs", "tests/e2e/specs/events.spec.mjs", "bin/smoke-prod-image.sh"]
+  commit_ref: "feature/deps-2026-12-14"
+  author: "Lance Sandino"
+  timestamp: "2026-12-14T23:00:00Z"
+- id: CU-20261214-02
+  type: security
+  title: "0.19.8-beta.1: SQLite 3.54.1 floor in the app image; Docker's 2026-12-10 postgres:18-alpine"
+  description: "The published app image (0.19.7-beta.1) carried sqlite-libs 3.53.4-r0 from the PHP base image: CVE-2026-119373, CVE-2026-119374 and CVE-2026-119379, fixed in Alpine's 3.54.1-r0. php-base now names 'sqlite-libs>=3.54.1-r0' beside the other floors (zlib, libxml2, BusyBox, OpenSSL, libpq), so a cached apk layer cannot answer with the old library; the nginx image has no SQLite. compose.yaml (database and backup services) and CI's service container pin Docker's postgres:18-alpine rebuilt on 2026-12-10, sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58: PostgreSQL 18.7 on Alpine 3.25.0 (BusyBox 1.38.0-r9, OpenSSL 3.5.10, libxml2 2.13.9-r5), which scans 0 HIGH/CRITICAL with the pipeline's own Trivy 0.76.1 flags (the previous digest, 1018733457..., scanned 14); this is the rebuild D-20261206-02 said to pin at once, so that decision is superseded by D-20261214-02. Checked on the Linux build host: the postgres user is uid/gid 70 in both digests and PGDATA is /var/lib/postgresql/18/docker in both; a volume initialised by the old digest (5,000 rows) started under the new digest with the same rows and accepted a write, and the data directory ownership did not change. No migration, no data change; rolling back is --image 0.19.7-beta.1, which brings the old digest back on the same volume."
+  impact: low
+  affected_modules: ["Dockerfile", "compose.yaml", ".github/workflows/ci.yml", "tests/Unit/Deploy/ContainerConfigTest.php", "VERSION", "README.md", "CHANGELOG.md", "DECISIONS.md", "docs/quality/test-report.md"]
+  related_tests: ["tests/Unit/Deploy/ContainerConfigTest.php: testThePhpImageNamesTheFixedSqlite, testEveryPostgresReferenceUsesTheSameDigest, testThePinnedPostgresImageIsScannedInCiAndDaily", "bin/smoke-prod-image.sh", "Trivy image scan (CI and daily): app, nginx and PostgreSQL 0"]
+  commit_ref: "feature/deps-2026-12-14"
+  author: "Lance Sandino"
+  timestamp: "2026-12-14T23:00:00Z"
+- id: CU-20261214-03
+  type: chore
+  title: "Dependabot updates: Symfony 8.2.1, PHPUnit 13.5.2, Playwright 1.65.2"
+  description: "Dependabot PRs #65 (symfony/console), #68 (symfony/runtime), #66 (symfony/security-bundle), #69 (symfony/twig-bundle) and #67 (phpunit/phpunit 13.4.8 to 13.5.2), applied together with every other symfony/* 8.2.1 patch release composer offered (composer update symfony/* phpunit/phpunit --with-all-dependencies: 34 Symfony packages to v8.2.1; asset, clock, monolog-bridge, password-hasher and security-csrf have no 8.2.1 yet), plus php-code-coverage 14.6.1, sebastian/comparator 8.4.1, new sebastian/version-requirement 1.0.0 and nikic/php-parser 5.10.0; composer.json floors follow bump-after-update (phpunit ^13.5.2, phpunit-bridge ^8.2.1). #58 (@playwright/test 1.65.1 to 1.65.2 in tests/e2e) with the Playwright image in bin/e2e.sh and the design render note kept on the same patch. PostgreSQL 19 (#52) is not part of this change (a major; the 18 line is current). composer audit and npm audit are clean. No migration."
+  impact: low
+  affected_modules: ["composer.json", "composer.lock", "tests/e2e/package.json", "tests/e2e/package-lock.json", "bin/e2e.sh", "docs/design/icons-preview-render.mjs", "CHANGELOG.md"]
+  related_tests: ["tests/Unit/Deploy/FrameworkPolicyTest.php: testSymfonyComponentsShareTheMinorFlexIsToldToUse", "tests/Unit/Deploy/LockedSecurityFloorsTest.php", "PHPUnit suite (738 tests)", "vendor/bin/phpstan analyse", "bin/smoke-prod-image.sh", "Playwright e2e in CI"]
+  commit_ref: "feature/deps-2026-12-14"
+  author: "Lance Sandino"
+  timestamp: "2026-12-14T23:00:00Z"
+- id: CU-20261214-04
+  type: test
+  title: "The keyboard registration test moves its pin when the spot is already taken"
+  description: "types.spec.mjs 'keyboard only' places its pin at a random arrow-key spot in the empty part of the outline, and the registry keeps the addresses that earlier tests listed and released (a released self-entry address stays in eligible_addresses), so a spot within 4 m of one of them (AddressEligibility::PIN_COLLISION_METERS) is answered 422 pin_collision and the sheet goes back to step 1. About one run in several hit it on a stack that earlier specs had used (3 of 8 repeats on one stack), once in a full run with the server clock on 2027-06-15, which first looked like a clock fault: the same spec passes on the same clock when the spot is free. The test now checks which of the two answers came (the success text or step 1 with that message), nudges the pin one arrow step, drops it again and sends again, up to 6 times. No product code changed. Fresh-stack full runs on the real clock and on the app clock of 2027-06-15 are recorded in docs/quality/test-report.md."
+  impact: none
+  affected_modules: ["tests/e2e/specs/types.spec.mjs"]
+  related_tests: ["tests/e2e/specs/types.spec.mjs: keyboard only (3 types)"]
+  commit_ref: "feature/deps-2026-12-14"
+  author: "Lance Sandino"
+  timestamp: "2026-12-15T09:00:00Z"
 ```

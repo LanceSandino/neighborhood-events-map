@@ -6,6 +6,17 @@ Engineering change records (with regression-test anchors) live in `CHANGES.md`.
 
 ## [Unreleased]
 
+## [0.19.8-beta.1] - 2026-12-14
+
+A security update. Nothing changes on the site: your events, homes and accounts stay exactly as they are.
+
+### Security
+- The site's copy of the SQLite library has its latest fixes (CVE-2026-119373, CVE-2026-119374, CVE-2026-119379).
+- The database software that stores the site's data is updated to its December build, which has December's fixes for BusyBox, OpenSSL and the XML library. Your data carries over unchanged.
+
+### Changed
+- The framework (Symfony 8.2.1) and the developer tools are up to date. Nothing changes on the site.
+
 ## [0.19.7-beta.1] - 2026-12-06
 
 A maintenance update. Nothing changes on the site: your events, homes and accounts stay exactly as they are.

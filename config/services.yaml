@@ -24,6 +24,8 @@ parameters:
     env(ROUTING_PROVIDER): 'none'
     env(ROUTING_BASE_URL): 'https://api.openrouteservice.org'
     env(APP_DEMO): '0'
+    # Only read in the dev environment (compose.dev.yaml): lets the end-to-end suite pin the server's "now" per request.
+    env(APP_TEST_CLOCK): '0'
     # Open events close by themselves after their last day (compose.dev.yaml and the test environment turn it off).
     env(EVENTS_AUTO_CLOSE): '1'
     env(ROUTING_API_KEY): ''
@@ -58,6 +60,7 @@ services:
         resource: '../src/'
         exclude:
             - '../src/Kernel.php'
+            - '../src/Dev/'   # development-only helpers: registered under when@dev below, absent from the production images
 
     App\Shared\RuntimeConfig:
         arguments:
@@ -128,3 +131,14 @@ when@test:
         App\Routing\RoutingProviderInterface:
             class: App\Tests\Support\FixtureRoutingProvider
             public: true
+
+when@dev:
+    services:
+        # The end-to-end suite pins the server's clock per request (X-Nhm-Test-Now) so seasons never depend on the date it runs.
+        App\Dev\RequestClock:
+            decorates: clock
+            arguments:
+                $inner: '@.inner'
+                $requests: '@request_stack'
+                $enabled: '%env(bool:APP_TEST_CLOCK)%'
+                $environment: '%kernel.environment%'

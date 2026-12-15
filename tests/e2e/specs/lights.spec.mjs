@@ -1,10 +1,10 @@
 // The Christmas lights event type on the fictional lights demo stack (examples/demo-lights: 10 invented homes for
 // Dec 1, 2026 – Jan 3, 2027). The browser clock is pinned to nights of the season (page.clock), so statuses never
-// depend on the day the suite runs; the server answers with its own clock. Tests that add or change a home give it
+// depend on the day the suite runs; the server answers as of the same instant (X-Nhm-Test-Now, see helpers.mjs). Tests that add or change a home give it
 // back, so the demo stays the same for the next run.
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { LIGHTS, LIGHTS_MAILPIT, SHOTS, atLocal, watchConsole, politeTiles, uniqueEmail } from './helpers.mjs';
+import { LIGHTS, LIGHTS_MAILPIT, SHOTS, atLocal, watchConsole, politeTiles, uniqueEmail, installClock, setNow, serverNow } from './helpers.mjs';
 
 const TZ = 'America/Chicago';
 const DEC12 = atLocal('2026-12-12', '19:30', TZ); // 60 Evergreen Ct is off this night
@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => { await politeTiles(page); });
 
 /** Opens the lights map at a moment of the season, with a clean device. */
 async function openAt(page, when, path = '/') {
-  await page.clock.install({ time: when });
+  await installClock(page, when);
   await page.goto(LIGHTS + path);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -41,7 +41,7 @@ test('the lights theme, hero, season row and words; no safety promise', async ({
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim().toUpperCase())).toBe('#38597F');
   expect((await page.locator('body').innerText()).toLowerCase()).not.toMatch(/\bsafe for\b|\bseizure.safe\b/);
   for (const [when, word] of [[atLocal('2026-11-20', '19:00', TZ), 'Season preview'], [atLocal('2027-01-10', '19:00', TZ), 'Season over']]) {
-    await page.clock.setSystemTime(when);
+    await setNow(page, when);
     await page.reload();
     await expect(page.locator('#seasonPill')).toHaveText(word);
   }
@@ -108,10 +108,10 @@ test('never "Lights on" outside a window; New Year\'s Eve into Jan 1; off tonigh
   await openAt(page, atLocal('2026-12-12', '16:00', TZ));
   expect(await lit(), 'before any window opens').toEqual([]);
   await expect(cards(page).filter({ hasText: '108 Evergreen Ct' }).locator('.card-status')).toHaveText('Later tonight');
-  await page.clock.setSystemTime(atLocal('2026-12-12', '16:45', TZ));
+  await setNow(page, atLocal('2026-12-12', '16:45', TZ));
   await page.reload();
   expect(await lit(), 'its window opened at 4:30 PM').toEqual(['108 Evergreen Ct']);
-  await page.clock.setSystemTime(DEC12);
+  await setNow(page, DEC12);
   await page.reload();
   expect(await lit()).toEqual(['108 Evergreen Ct', '12 Evergreen Ct', '24 Tinsel Ln', '36 Starlight Way', '48 Holly Dr', '72 Tinsel Ln']);
   const off = cards(page).filter({ hasText: '60 Evergreen Ct' });
@@ -120,16 +120,16 @@ test('never "Lights on" outside a window; New Year\'s Eve into Jan 1; off tonigh
   await expect(page.locator('.leaflet-marker-icon[title="60 Evergreen Ct"] .pin')).toHaveClass(/inactive/);
   await page.locator('#btnShowClosed').click();
   await expect(cards(page).filter({ hasText: '84 Starlight Way' }).locator('.card-status')).toHaveText('Done for the season');
-  await page.clock.setSystemTime(atLocal('2026-12-13', '19:30', TZ));
+  await setNow(page, atLocal('2026-12-13', '19:30', TZ));
   await page.reload();
   await expect(cards(page).filter({ hasText: '60 Evergreen Ct' }).locator('.card-status')).toHaveText('Lights on', { timeout: 5000 });
-  await page.clock.setSystemTime(atLocal('2026-12-31', '22:15', TZ));
+  await setNow(page, atLocal('2026-12-31', '22:15', TZ));
   await page.reload();
   expect(await lit(), '10:15 PM on New Year\'s Eve').toEqual(['60 Evergreen Ct', '96 Holly Dr']);
-  await page.clock.setSystemTime(atLocal('2026-12-31', '23:05', TZ));
+  await setNow(page, atLocal('2026-12-31', '23:05', TZ));
   await page.reload();
   expect(await lit(), 'after every window').toEqual([]);
-  await page.clock.setSystemTime(atLocal('2027-01-01', '19:00', TZ));
+  await setNow(page, atLocal('2027-01-01', '19:00', TZ));
   await page.reload();
   expect(await lit()).toEqual(['108 Evergreen Ct', '12 Evergreen Ct', '120 Tinsel Ln', '24 Tinsel Ln', '48 Holly Dr', '60 Evergreen Ct', '96 Holly Dr']);
   expect(await addresses(page), 'the home whose nights ended on Dec 31 has none left').not.toContain('36 Starlight Way');
@@ -160,7 +160,7 @@ for (const scheme of ['light', 'dark']) {
       const ctx = await browser.newContext({ colorScheme: scheme, viewport: { width: 1280, height: 900 } });
       const page = await ctx.newPage();
       await politeTiles(page);
-      await page.clock.install({ time: DEC12 });
+      await installClock(page, DEC12);
       await page.goto(LIGHTS + path);
       await page.waitForTimeout(800);
       const results = await new AxeBuilder({ page }).withTags(TAGS).exclude('.leaflet-pane').exclude('.leaflet-control-container').analyze();
@@ -191,7 +191,7 @@ test('lights screenshots: desktop and phone, light and dark; reduced motion', as
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: 'reduce' });
       const page = await ctx.newPage();
       await politeTiles(page);
-      await page.clock.install({ time: DEC12 });
+      await installClock(page, DEC12);
       await page.goto(LIGHTS + '/');
       await page.waitForTimeout(1200);
       expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('auto');
@@ -226,6 +226,7 @@ test('a resident lists a display: nights, styles, viewing mode, music and statio
   const guard = watchConsole(page);
   const email = uniqueEmail('lights');
   const house = String(5000 + Math.floor(Math.random() * 4000));
+  await installClock(page, DEC12); // a night of the season, in the browser and on the server, whatever day the suite runs
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(LIGHTS + '/#list-my-house');
   await expect(page.locator('#registerTitle')).toHaveText('List your light display');
@@ -274,7 +275,7 @@ test('a resident lists a display: nights, styles, viewing mode, music and statio
   const address = new RegExp(`^${house} Holly Dr$`, 'i');
   const card = page.locator('.dash-home', { has: page.locator('h2', { hasText: address }) });
   await expect(card).toBeVisible();
-  const mine = (await (await request.get(LIGHTS + '/api/homes')).json()).homes.find((h) => address.test(h.address));
+  const mine = (await (await request.get(LIGHTS + '/api/homes', { headers: serverNow(page) })).json()).homes.find((h) => address.test(h.address));
   expect(mine.windows.map((x) => x.date)).toEqual(['2026-12-24', '2026-12-31', '2027-01-01']);
   expect(mine.details).toEqual({ styles: ['classic'], flashing_warning: false, music_enabled: true, fm_frequency: '88.7', viewing_mode: 'walk_up_welcome', treats: false, cocoa: true });
   // My house fills the nights it picked, then "Off tonight" and "Done for the season".
@@ -282,18 +283,18 @@ test('a resident lists a display: nights, styles, viewing mode, music and statio
   await expect(card.locator('input[name="night"]:checked')).toHaveCount(3);
   await card.getByRole('button', { name: 'Off tonight' }).click();
   await expect(card.getByRole('button', { name: 'Off tonight' })).toHaveAttribute('aria-pressed', 'true');
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
-  let api = (await (await request.get(`${LIGHTS}/api/homes/${mine.id}`)).json()).home;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(DEC12); // the server's "today", pinned with the page
+  let api = (await (await request.get(`${LIGHTS}/api/homes/${mine.id}`, { headers: serverNow(page) })).json()).home;
   expect([api.status, api.status_date]).toEqual(['off_tonight', today]);
   await card.getByRole('button', { name: 'Done for the season' }).click();
   await expect(card.getByRole('button', { name: 'Done for the season' })).toHaveAttribute('aria-pressed', 'true');
-  api = (await (await request.get(`${LIGHTS}/api/homes/${mine.id}`)).json()).home;
+  api = (await (await request.get(`${LIGHTS}/api/homes/${mine.id}`, { headers: serverNow(page) })).json()).home;
   expect([api.status, api.status_date, api.display_status]).toEqual(['finished', null, 'finished']);
   await page.screenshot({ path: `${SHOTS}/lights-me-390.png` });
   // Give the home back so the demo stays the same.
   page.once('dialog', (d) => d.accept('RELEASE'));
   await card.getByRole('button', { name: 'Give up this home' }).click();
   await expect(page.locator('.toast', { hasText: 'Home released.' })).toBeVisible();
-  expect((await request.get(`${LIGHTS}/api/homes/${mine.id}`)).status()).toBe(404);
+  expect((await request.get(`${LIGHTS}/api/homes/${mine.id}`, { headers: serverNow(page) })).status()).toBe(404);
   guard.assertClean();
 });

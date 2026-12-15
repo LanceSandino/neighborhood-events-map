@@ -9,12 +9,12 @@ FROM php:8.5-fpm-alpine@sha256:51414d5291758fe27f58a64c7e8a078465d32cc7dcef7bda8
 # that the pinned base image does not carry yet (e.g. brotli 1.2.1 for CVE-2026-111497); CI's image scan fails on
 # any fixed HIGH/CRITICAL package left behind. A floor names a fix the base image lacks (zlib 1.4, CVE-2026-4738;
 # libpq 18.7, CVE-2026-116304; libxml2 2.13.9-r5, CVE-2026-86138 to -86144 and CVE-2026-11979; BusyBox 1.37.0-r32,
-# CVE-2026-140044; OpenSSL 3.5.10, CVE-2026-107494 and CVE-2026-124709), so a build cache cannot answer with an older layer.
+# CVE-2026-140044; OpenSSL 3.5.10, CVE-2026-107494 and CVE-2026-124709; SQLite 3.54.1, CVE-2026-119373, -119374 and -119379), so a build cache cannot answer with an older layer.
 # The socket group (gid 101, see below) is created first: BusyBox 1.37.0-r32's upgrade adds a klogd user and group with
 # the next free system ids, which would otherwise take gid 101.
 RUN addgroup -S -g 101 fcgi-nginx \
  && apk upgrade --no-cache \
- && apk add --no-cache 'zlib>=1.4-r0' 'libxml2>=2.13.9-r5' 'busybox>=1.37.0-r32' 'ssl_client>=1.37.0-r32' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
+ && apk add --no-cache 'zlib>=1.4-r0' 'libxml2>=2.13.9-r5' 'busybox>=1.37.0-r32' 'ssl_client>=1.37.0-r32' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' 'sqlite-libs>=3.54.1-r0' \
  && apk add --no-cache icu-libs 'libpq>=18.7-r0' libzip fcgi tzdata \
  && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev postgresql-dev libzip-dev linux-headers \
  && docker-php-ext-install -j"$(nproc)" intl pdo_pgsql pcntl zip \

@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     services:
       postgres:
-        image: postgres:18-alpine@sha256:1018733457011bf88d81db98cf43aac6d5150afc18787dbe204771fedf80ff95
+        image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
         env: { POSTGRES_USER: halloween, POSTGRES_PASSWORD: halloween, POSTGRES_DB: halloween }
         ports: ['5432:5432']
         options: --health-cmd "pg_isready -U halloween" --health-interval 5s --health-timeout 5s --health-retries 20
@@ -115,7 +115,7 @@ jobs:
               -e "s|^# COMPOSE_FILE=|COMPOSE_FILE=|" -e "s|^MAILER_DSN=.*|MAILER_DSN=smtp://mailpit:1025|" \
               -e "s|^POW_DIFFICULTY=.*|POW_DIFFICULTY=14|" -e "s|^RL_LINK_PER_IP=.*|RL_LINK_PER_IP=500/3600|" \
               -e "s|^RL_DISPUTE_PER_IP=.*|RL_DISPUTE_PER_IP=200/86400|" .env.example > .env
-          printf 'COMMUNITY_BOOTSTRAP_FILE=/app/examples/ventura-reserve/community.yaml\nRL_POW_PER_IP=2000/600\nRL_LOOKUP_PER_IP=5000/600\n' >> .env
+          printf 'APP_TEST_CLOCK=1\nCOMMUNITY_BOOTSTRAP_FILE=/app/examples/ventura-reserve/community.yaml\nRL_POW_PER_IP=2000/600\nRL_LOOKUP_PER_IP=5000/600\n' >> .env
           sed -e "s|^COMPOSE_PROJECT_NAME=.*|COMPOSE_PROJECT_NAME=halloween-demo|" -e "s|^HTTP_PORT=.*|HTTP_PORT=8088|" \
               -e "s|^APP_BASE_URL=.*|APP_BASE_URL=http://localhost:8088|" \
               -e "s|^COMMUNITY_BOOTSTRAP_FILE=.*|COMMUNITY_BOOTSTRAP_FILE=/app/examples/demo/community.yaml|" .env > .env.demo

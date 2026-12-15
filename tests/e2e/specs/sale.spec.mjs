@@ -1,10 +1,10 @@
 // The garage sale event type on the fictional sale demo stack (examples/demo-sale: 10 invented homes for Sat–Sun,
 // April 10–11, 2027). The browser clock is pinned to moments of the sale (page.clock), so statuses never depend on
-// the day the suite runs; the server answers with its own clock. Tests that add or change a home give it back, so
+// the day the suite runs; the server answers as of the same instant (X-Nhm-Test-Now, see helpers.mjs). Tests that add or change a home give it back, so
 // the demo stays the same for the next run.
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { SALE, SALE_MAILPIT, SHOTS, atLocal, watchConsole, politeTiles, uniqueEmail } from './helpers.mjs';
+import { SALE, SALE_MAILPIT, SHOTS, atLocal, watchConsole, politeTiles, uniqueEmail, installClock, setNow, serverNow } from './helpers.mjs';
 
 const TZ = 'America/Chicago';
 const SAT = atLocal('2027-04-10', '09:30', TZ); // 52 Cedar Way is sold out today; 85 Cedar Way opens at 10
@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => { await politeTiles(page); });
 
 /** Opens the sale map at a moment of the sale, with a clean device. */
 async function openAt(page, when, path = '/') {
-  await page.clock.install({ time: when });
+  await installClock(page, when);
   await page.goto(SALE + path);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -44,7 +44,7 @@ test('the sale theme, hero, sale row and words', async ({ page, request }) => {
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim().toUpperCase())).toBe('#178D80');
   expect((await page.locator('body').innerText()).toLowerCase()).not.toMatch(/\$\d|add to cart|checkout|buy now/);
   for (const [when, word] of [[atLocal('2027-03-20', '10:00', TZ), 'Coming this spring'], [atLocal('2027-04-12', '10:00', TZ), 'Sale over']]) {
-    await page.clock.setSystemTime(when);
+    await setNow(page, when);
     await page.reload();
     await expect(page.locator('#seasonPill')).toHaveText(word);
   }
@@ -115,7 +115,7 @@ test('open now vs opens at; sold out today vs tomorrow; paused for one day; clos
   await openAt(page, atLocal('2027-04-10', '06:30', TZ));
   expect(await open(), 'before any home opens').toEqual([]);
   await expect(card(page, '33 Juniper Ct').locator('.card-status')).toHaveText('Opens 7 AM');
-  await page.clock.setSystemTime(SAT);
+  await setNow(page, SAT);
   await page.reload();
   expect(await open()).toEqual(['14 Juniper Ct', '27 Cedar Way', '33 Juniper Ct', '66 Birch Ln', '93 Birch Ln']);
   await expect(card(page, '85 Cedar Way').locator('.card-status')).toHaveText('Opens 10 AM');
@@ -125,17 +125,17 @@ test('open now vs opens at; sold out today vs tomorrow; paused for one day; clos
   await expect(card(page, '14 Juniper Ct').locator('.card-hours')).toHaveText('Sat–Sun 8 AM–2 PM');
   await page.locator('#btnShowClosed').click();
   await expect(card(page, '78 Juniper Ct').locator('.card-status')).toHaveText('Closed');
-  await page.clock.setSystemTime(atLocal('2027-04-10', '10:05', TZ));
+  await setNow(page, atLocal('2027-04-10', '10:05', TZ));
   await page.reload();
   await expect(card(page, '85 Cedar Way').locator('.card-status')).toHaveText('Open now', { timeout: 5000 });
-  await page.clock.setSystemTime(SUN);
+  await setNow(page, SUN);
   await page.reload();
   await expect(page.locator('#listCount')).toHaveText('6 showing');
   await expect(card(page, '52 Cedar Way').locator('.card-status')).toHaveText('Open now');
   await expect(page.locator('.leaflet-marker-icon[title="52 Cedar Way"] .pin')).not.toHaveClass(/inactive/);
   await page.locator('#btnShowClosed').click();
   await expect(card(page, '66 Birch Ln').locator('.card-status')).toHaveText('Paused today');
-  await page.clock.setSystemTime(atLocal('2027-04-11', '14:05', TZ));
+  await setNow(page, atLocal('2027-04-11', '14:05', TZ));
   await page.reload();
   expect(await open(), 'after every home\'s Sunday hours').toEqual([]);
 });
@@ -169,7 +169,7 @@ for (const scheme of ['light', 'dark']) {
       const ctx = await browser.newContext({ colorScheme: scheme, viewport: { width: 1280, height: 900 } });
       const page = await ctx.newPage();
       await politeTiles(page);
-      await page.clock.install({ time: SAT });
+      await installClock(page, SAT);
       await page.goto(SALE + path);
       await page.waitForTimeout(800);
       if (path === '/') await page.locator('#btnFilters').click();
@@ -201,7 +201,7 @@ test('sale screenshots: desktop and phone, light and dark; reduced motion', asyn
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: 'reduce' });
       const page = await ctx.newPage();
       await politeTiles(page);
-      await page.clock.install({ time: SAT });
+      await installClock(page, SAT);
       await page.goto(SALE + '/');
       await page.waitForTimeout(1200);
       expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('auto');
@@ -236,6 +236,7 @@ test('a resident lists a sale: days with their own hours, categories, payment ki
   const guard = watchConsole(page);
   const email = uniqueEmail('sale');
   const house = String(5000 + Math.floor(Math.random() * 4000));
+  await installClock(page, SAT); // a morning of the sale, in the browser and on the server, whatever day the suite runs
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(SALE + '/#list-my-house');
   await expect(page.locator('#registerTitle')).toHaveText('List your sale');
@@ -279,7 +280,7 @@ test('a resident lists a sale: days with their own hours, categories, payment ki
   const mails = (await (await request.get(`${SALE_MAILPIT}/api/v1/search?query=${encodeURIComponent('to:' + email)}`)).json()).messages || [];
   expect(mails, 'no link for a refused note').toEqual([]);
   const address = new RegExp(`^${house} Birch Ln$`, 'i');
-  expect((await (await request.get(SALE + '/api/homes')).json()).homes.some((h) => address.test(h.address)), 'nothing stored').toBe(false);
+  expect((await (await request.get(SALE + '/api/homes', { headers: serverNow(page) })).json()).homes.some((h) => address.test(h.address)), 'nothing stored').toBe(false);
   await form.locator('#regNote').fill('Toys and a sofa; everything must go.');
   await page.getByRole('button', { name: 'Next: confirm by email' }).click();
   await page.getByRole('button', { name: /Email me the confirmation link/ }).click();
@@ -289,7 +290,7 @@ test('a resident lists a sale: days with their own hours, categories, payment ki
   await expect(page).toHaveURL(/\/me$/);
   const home = page.locator('.dash-home', { has: page.locator('h2', { hasText: address }) });
   await expect(home).toBeVisible();
-  const mine = (await (await request.get(SALE + '/api/homes')).json()).homes.find((h) => address.test(h.address));
+  const mine = (await (await request.get(SALE + '/api/homes', { headers: serverNow(page) })).json()).homes.find((h) => address.test(h.address));
   expect(mine.windows).toEqual([{ date: '2027-04-10', start: '07:00', end: '12:00' }, { date: '2027-04-11', start: '09:00', end: '13:00' }]);
   expect(mine.details).toEqual({ categories: ['toys', 'furniture'], multi_family: true, early_birds_allowed: false, payment_types: ['cash'] });
   expect(mine.note).toBe('Toys and a sofa; everything must go.');
@@ -298,24 +299,24 @@ test('a resident lists a sale: days with their own hours, categories, payment ki
   await home.locator('textarea[name="note"]').fill('Venmo @thrifty_jane');
   await home.getByRole('button', { name: 'Save changes' }).click();
   await expect(home.locator('[data-f="error"]')).toContainText('Please remove the payment username or handle');
-  expect((await (await request.get(`${SALE}/api/homes/${mine.id}`)).json()).home.note, 'the refused edit is not stored').toBe('Toys and a sofa; everything must go.');
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
+  expect((await (await request.get(`${SALE}/api/homes/${mine.id}`, { headers: serverNow(page) })).json()).home.note, 'the refused edit is not stored').toBe('Toys and a sofa; everything must go.');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(SAT); // the server's "today", pinned with the page
   for (const [label, status] of [['Paused today', 'paused'], ['Sold out today', 'sold_out']]) {
     await page.locator('.dash-home', { has: page.locator('h2', { hasText: address }) }).getByRole('button', { name: label }).click();
     await expect(page.locator('.dash-home', { has: page.locator('h2', { hasText: address }) }).getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true');
-    const api = (await (await request.get(`${SALE}/api/homes/${mine.id}`)).json()).home;
+    const api = (await (await request.get(`${SALE}/api/homes/${mine.id}`, { headers: serverNow(page) })).json()).home;
     expect([api.status, api.status_date]).toEqual([status, today]);
   }
   const mineNow = page.locator('.dash-home', { has: page.locator('h2', { hasText: address }) });
   await mineNow.getByRole('button', { name: 'Closed', exact: true }).click();
   await expect(mineNow.getByRole('button', { name: 'Closed', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  const closed = (await (await request.get(`${SALE}/api/homes/${mine.id}`)).json()).home;
+  const closed = (await (await request.get(`${SALE}/api/homes/${mine.id}`, { headers: serverNow(page) })).json()).home;
   expect([closed.status, closed.status_date, closed.display_status]).toEqual(['closed', null, 'closed']);
   await page.screenshot({ path: `${SHOTS}/sale-me-390.png` });
   // Give the home back so the demo stays the same.
   page.once('dialog', (d) => d.accept('RELEASE'));
   await mineNow.getByRole('button', { name: 'Give up this home' }).click();
   await expect(page.locator('.toast', { hasText: 'Home released.' })).toBeVisible();
-  expect((await request.get(`${SALE}/api/homes/${mine.id}`)).status()).toBe(404);
+  expect((await request.get(`${SALE}/api/homes/${mine.id}`, { headers: serverNow(page) })).status()).toBe(404);
   guard.assertClean();
 });

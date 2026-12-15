@@ -9,7 +9,7 @@
 // Halloween back for the next run. Browser clocks are pinned to a night of the lights season.
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { LIGHTS, LIGHTS_MAILPIT, SHOTS, atLocal, watchConsole, politeTiles } from './helpers.mjs';
+import { LIGHTS, LIGHTS_MAILPIT, SHOTS, atLocal, watchConsole, politeTiles, installClock, serverNow } from './helpers.mjs';
 
 const TZ = 'America/Chicago';
 const NIGHT = atLocal('2026-12-19', '19:30', TZ);
@@ -19,7 +19,7 @@ const RESIDENT = 'demo-resident-01@example.invalid'; // 12 Evergreen Ct: listed 
 
 test.beforeEach(async ({ page }) => { await politeTiles(page); });
 
-const api = async (request, path) => (await request.get(LIGHTS + path)).json();
+const api = async (request, path, page) => (await request.get(LIGHTS + path, { headers: page ? serverNow(page) : {} })).json();
 async function events(request) {
   const list = (await api(request, '/api/events')).events;
   const pick = (type, state) => list.find((e) => e.type === type && e.state === state);
@@ -49,7 +49,7 @@ test('the switcher: the default event at "/", current events by mouse and keyboa
   const e = await events(request);
   expect([e.lights.is_default, e.closed.closing_message, e.next.starts_on, e.next.dates_tentative, e.sale.starts_on]).toEqual(
     [true, 'Halloween 2026 was a success — thank you! Come back next year (Oct 31, 2027, tentative). Residents: sign in to get your house ready for next year.', '2027-10-31', true, null]);
-  await page.clock.install({ time: NIGHT });
+  await installClock(page, NIGHT);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(LIGHTS + '/');
   await expect(page.locator('html')).toHaveAttribute('data-event-type', 'holiday_lights');
@@ -129,7 +129,7 @@ const visibleWords = (page) => page.evaluate((src) => {
 
 test('each event has its own branding: the Halloween look stays on Halloween\'s tabs, the lights and the sale show their own and no Halloween word', async ({ page, request }) => {
   const e = await events(request);
-  await page.clock.install({ time: NIGHT });
+  await installClock(page, NIGHT);
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const halloween of [e.closed, e.next]) {
@@ -193,7 +193,7 @@ test('the organizer console names the community and uses its own colours; event 
 test('each event keeps its own saved stops; a shared link keeps its event', async ({ page, request }) => {
   const guard = watchConsole(page);
   const e = await events(request);
-  await page.clock.install({ time: NIGHT });
+  await installClock(page, NIGHT);
   await page.goto(LIGHTS + '/');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -207,7 +207,7 @@ test('each event keeps its own saved stops; a shared link keeps its event', asyn
   const keys = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('nhm:maple-hollow-lights-demo:')));
   expect(keys, 'one store, the lights event\'s').toEqual([`nhm:maple-hollow-lights-demo:${e.lights.id}`]);
   // A stop list shared on the lights names them; opened on another tab's page it names that event instead.
-  const ids = (await api(request, '/api/homes')).homes.slice(0, 2).map((h) => h.id);
+  const ids = (await api(request, '/api/homes', page)).homes.slice(0, 2).map((h) => h.id);
   await page.goto(`${LIGHTS}/?stops=${ids.join('.')}&e=${e.lights.id}`);
   await expect(page.locator('#routeItems .route-item')).toHaveCount(2);
   await page.goto(`${LIGHTS}/?stops=${ids.join('.')}&e=${e.closed.id}`);
@@ -219,7 +219,7 @@ test('each event keeps its own saved stops; a shared link keeps its event', asyn
 
 test('the switcher, Past events and the event pages: no overflow from 375 to 1440 px, axe in light and dark', async ({ page, request }) => {
   const e = await events(request);
-  await page.clock.install({ time: NIGHT });
+  await installClock(page, NIGHT);
   for (const scheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const [path, name] of [['/', 'lights'], [`/?e=${e.closed.id}`, 'closed'], [`/?e=${e.next.id}`, 'upcoming'], [`/?e=${e.sale.id}`, 'to be announced'], ['/past-events', 'past events']]) {
@@ -281,11 +281,11 @@ test('a resident switches events in My house and lists next year\'s Halloween wi
   await expect(form.locator('select[name="end"]')).toHaveValue('20:30');
   await expect(form.locator('input[name="candy"]')).toBeChecked();
   await expect(form.locator('input[name="stroller_friendly"]')).toBeChecked();
-  expect((await api(request, `/api/homes?e=${e.next.id}`)).homes, 'nothing is saved by copying').toEqual([]);
+  expect((await api(request, `/api/homes?e=${e.next.id}`, page)).homes, 'nothing is saved by copying').toEqual([]);
   await card.getByRole('button', { name: 'List for Halloween' }).click();
   await expect(page.locator('.toast', { hasText: 'Listed for Halloween' })).toBeVisible();
   await expect(page.locator('.dash-home', { hasText: '12 Evergreen Ct' }).locator('[data-f="meta"]')).toContainText('Shown when the event opens');
-  expect((await api(request, `/api/homes?e=${e.next.id}`)).homes, 'not public before the event opens').toEqual([]);
+  expect((await api(request, `/api/homes?e=${e.next.id}`, page)).homes, 'not public before the event opens').toEqual([]);
   guard.assertClean();
 });
 

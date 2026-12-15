@@ -6,7 +6,7 @@
 // clock is pinned to a moment of each event; the keyboard test gives back the home it lists.
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { DEMO, LIGHTS, SALE, MAILPIT, LIGHTS_MAILPIT, SALE_MAILPIT, atLocal, politeTiles, uniqueEmail, watchConsole } from './helpers.mjs';
+import { DEMO, LIGHTS, SALE, MAILPIT, LIGHTS_MAILPIT, SALE_MAILPIT, atLocal, politeTiles, uniqueEmail, watchConsole, installClock } from './helpers.mjs';
 
 const TZ = 'America/Chicago';
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => { await politeTiles(page); });
 
 /** Opens a type's map at a moment of its event, with a clean device and optional appearance choices. */
 async function openAt(page, t, path = '/', prefs = null) {
-  await page.clock.install({ time: t.when });
+  await installClock(page, t.when);
   await page.goto(t.base + path);
   await page.evaluate((p) => { localStorage.clear(); if (p) localStorage.setItem('nhm:appearance', JSON.stringify(p)); }, prefs);
   await page.reload();
@@ -124,7 +124,7 @@ for (const t of TYPES) {
         const ctx = await browser.newContext({ colorScheme: scheme, viewport: { width: 1280, height: 900 } });
         const page = await ctx.newPage();
         await politeTiles(page);
-        await page.clock.install({ time: t.when });
+        await installClock(page, t.when);
         await page.goto(t.base + path);
         await page.waitForTimeout(800);
         if (name === 'selected home') {
@@ -229,9 +229,28 @@ for (const t of TYPES) {
     const email = uniqueEmail(`keys-${t.key}`);
     await page.keyboard.type(email);
     const since = Date.now() - 1000;
-    await tabTo(page, '#btnSendLink');
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#registerSuccess')).toContainText('Check your email', { timeout: 90_000 });
+    // A pin within 4 m of an address another test left in this stack's registry (released homes stay there) is refused
+    // with "pin_collision" and the sheet returns to step 1: nudge the pin one arrow step, drop it again and send again.
+    const sent = page.locator('#registerSuccess').or(page.locator('#registerForm fieldset[data-step="1"]'));
+    for (let attempt = 0; ; attempt++) {
+      await tabTo(page, '#btnSendLink');
+      await page.keyboard.press('Enter');
+      await expect(sent).toBeVisible({ timeout: 90_000 });
+      if (await page.locator('#registerSuccess').isVisible()) break;
+      await expect(page.locator('#registerForm').getByText('on top of another listed address')).toBeVisible();
+      expect(attempt, 'pin spots still taken after 6 nudges').toBeLessThan(6);
+      await tabTo(page, '#pinMap');
+      await page.keyboard.press(['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'][attempt % 4]);
+      await page.waitForTimeout(500);
+      await page.keyboard.press('Enter');
+      await tabTo(page, '#registerForm .primary[data-next="2"]');
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#registerForm fieldset[data-step="2"]')).toBeVisible();
+      await tabTo(page, '#registerForm .primary[data-next="3"]');
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#registerForm fieldset[data-step="3"]')).toBeVisible();
+    }
+    await expect(page.locator('#registerSuccess')).toContainText('Check your email');
     let link = null;
     for (let i = 0; i < 40 && !link; i++) {
       const found = await (await request.get(`${t.mailpit}/api/v1/search?query=${encodeURIComponent('to:' + email)}`)).json();

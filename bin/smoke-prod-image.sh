@@ -75,6 +75,10 @@ for asset in $assets; do
 done
 pass "$(printf '%s\n' "$assets" | wc -l | tr -d ' ') versioned assets answer 200"
 
+# The end-to-end suite's development-only clock (src/Dev) is not in the image.
+"${compose[@]}" exec -T app test ! -e /app/src/Dev || fail "the development-only src/Dev folder is in the production image"
+pass "no development-only clock in the image"
+
 for path in / /api/auth/request-link /api/me/homes /api/admin/community; do
   [ "$(code -F x=1 "$base$path")" = 415 ] || fail "a multipart body to $path was not refused with 415"
 done

@@ -12,6 +12,10 @@ services:
       # The fictional demos have fixed dates, so development stacks do not close events by date. Try it with
       # EVENTS_AUTO_CLOSE=1 in the env file, or once: docker compose exec app php bin/console app:events:close-ended --force
       EVENTS_AUTO_CLOSE: ${EVENTS_AUTO_CLOSE:-0}
+      # 1 lets the end-to-end suite pin the server's clock per request (X-Nhm-Test-Now, src/Dev/RequestClock.php), so the
+      # fictional seasons answer the same on any day. Set in the end-to-end stacks' env files (CI does, bin/e2e.sh checks); the production compose
+      # file has no such variable and the production images do not contain the class.
+      APP_TEST_CLOCK: ${APP_TEST_CLOCK:-0}
     volumes:
       - .:/app
       - appvar:/app/var          # per-stack cache/logs (two dev stacks can share one checkout)

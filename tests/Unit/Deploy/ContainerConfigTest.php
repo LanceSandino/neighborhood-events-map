@@ -439,6 +439,26 @@ final class ContainerConfigTest extends TestCase
         self::assertMatchesRegularExpression("~apk add --no-cache [^\n]*'libpq>=18\\.7-r0'~", $m[1]);
     }
 
+    /** SQLite 3.54.1 (CVE-2026-119373, -119374 and -119379): named in the PHP stage (the nginx image carries no SQLite). */
+    public function testThePhpImageNamesTheFixedSqlite(): void
+    {
+        $docker = self::read('Dockerfile');
+        self::assertSame(1, preg_match('~^FROM \S+ AS php-base\n(.*?)(?=^FROM |\z)~ms', $docker, $m));
+        self::assertMatchesRegularExpression("~apk add --no-cache [^\n]*'sqlite-libs>=3\\.54\\.1-r0'~", $m[1]);
+    }
+
+    /** Every place that names the PostgreSQL image (both services in compose.yaml, CI's service container) uses one digest. */
+    public function testEveryPostgresReferenceUsesTheSameDigest(): void
+    {
+        $digests = [];
+        foreach (['compose.yaml', '.github/workflows/ci.yml'] as $file) {
+            preg_match_all('~postgres:18-alpine@(sha256:[0-9a-f]{64})~', self::read($file), $m);
+            self::assertNotEmpty($m[1], $file);
+            $digests = array_merge($digests, $m[1]);
+        }
+        self::assertCount(1, array_unique($digests), 'one postgres digest everywhere: '.implode(', ', array_unique($digests)));
+    }
+
     /**
      * The database image comes straight from Docker Hub, so no build runs `apk upgrade` on it: the pinned digest
      * carried brotli and libcurl fixes it lacked (CVE-2026-111497, CVE-2026-92392) until 0.19.1-beta.1 because

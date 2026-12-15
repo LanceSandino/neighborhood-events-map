@@ -1,5 +1,6 @@
 #!/bin/bash
 # Run the Playwright E2E suite (in Docker) against the four local dev stacks:
+# Every stack's env file needs APP_TEST_CLOCK=1 (see below).
 #   Ventura example     : docker compose up -d                         (http://localhost:8087, Mailpit 8025)
 #   Fictional demo      : docker compose --env-file .env.demo up -d    (http://localhost:8088, Mailpit 8026)
 #   Fictional lights    : docker compose --env-file .env.lights up -d  (http://localhost:8089, Mailpit 8027)
@@ -7,7 +8,7 @@
 # The organizer role for the E2E account is granted out-of-band here, exactly as an operator would.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PW_IMAGE="mcr.microsoft.com/playwright:v1.65.1-noble"
+PW_IMAGE="mcr.microsoft.com/playwright:v1.65.2-noble"
 mkdir -p docs/design/screenshots
 # A fresh organizer address per run keeps repeated runs under the per-email link limit (3 per 15 min). art.spec has
 # its own, because its sign-ins and those of events.spec can fall inside one such window.
@@ -18,6 +19,13 @@ for stack in "" "--env-file .env.demo" "--env-file .env.lights" "--env-file .env
   docker compose $stack exec -T app php bin/console app:admin:grant "$E2E_ORGANIZER" >/dev/null
   # shellcheck disable=SC2086
   docker compose $stack exec -T app php bin/console app:admin:grant "$E2E_ART_ORGANIZER" >/dev/null
+done
+# The specs pin the server's clock per request (X-Nhm-Test-Now, src/Dev/RequestClock.php) so the fictional seasons answer
+# the same on any day; that works only on stacks started with APP_TEST_CLOCK=1 in their env file (CI sets it).
+for stack in "" "--env-file .env.demo" "--env-file .env.lights" "--env-file .env.sale"; do
+  # shellcheck disable=SC2086
+  [ "$(docker compose $stack exec -T app printenv APP_TEST_CLOCK 2>/dev/null | tr -d '\r')" = 1 ] \
+    || { echo "e2e: the stack '${stack:-.env}' needs APP_TEST_CLOCK=1 in its env file (then: docker compose ${stack:+$stack }up -d)" >&2; exit 1; }
 done
 # nginx publishes only on the host's 127.0.0.1. Docker Desktop (macOS) forwards host.docker.internal to
 # that loopback; on Linux the container must share the host network to reach it.
