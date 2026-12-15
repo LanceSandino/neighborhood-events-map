@@ -231,12 +231,13 @@ for (const t of TYPES) {
     const since = Date.now() - 1000;
     // A pin within 4 m of an address another test left in this stack's registry (released homes stay there) is refused
     // with "pin_collision" and the sheet returns to step 1: nudge the pin one arrow step, drop it again and send again.
-    const sent = page.locator('#registerSuccess').or(page.locator('#registerForm fieldset[data-step="1"]'));
+    const success = page.locator('#registerSuccess');
+    const stepOne = page.locator('#registerForm fieldset[data-step="1"]');
     for (let attempt = 0; ; attempt++) {
       await tabTo(page, '#btnSendLink');
       await page.keyboard.press('Enter');
-      await expect(sent).toBeVisible({ timeout: 90_000 });
-      if (await page.locator('#registerSuccess').isVisible()) break;
+      await expect.poll(async () => (await success.isVisible()) || (await stepOne.isVisible()), { timeout: 90_000 }).toBe(true);
+      if (await success.isVisible()) break;
       await expect(page.locator('#registerForm').getByText('on top of another listed address')).toBeVisible();
       expect(attempt, 'pin spots still taken after 6 nudges').toBeLessThan(6);
       await tabTo(page, '#pinMap');
