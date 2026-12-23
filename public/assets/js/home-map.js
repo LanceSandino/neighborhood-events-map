@@ -5,10 +5,11 @@
  *     (lib/map-focus.js), fitting the neighborhood or a chosen zone or walking area, the home pins (a focused pin is a
  *     button: Enter or Space selects its home, as a click does) and the visitor's location dot, which stays on the
  *     device. Without Leaflet, or when it fails, the map stays empty and the list is the page.
- * @dependencies lib/render.js, lib/map-focus.js, lib/zone-labels.js, Leaflet (global L, optional)
+ * @dependencies lib/render.js, lib/map-focus.js, lib/map-move.js, lib/zone-labels.js, Leaflet (global L, optional)
  */
 import { pinHtml, esc, zoneStyle } from './lib/render.js';
 import { focusMap } from './lib/map-focus.js';
+import { moveMap } from './lib/map-move.js';
 import { labelPoint, resolveOverlaps } from './lib/zone-labels.js';
 
 /**
@@ -87,17 +88,20 @@ export function createHomeMap({ C, T, homes, filters, activeId, numbers, ctx, se
     if (selected.size) {
       const bounds = L.latLngBounds([]);
       for (const k of selected) bounds.extend(zoneLayers.get(k).layer.getBounds());
-      map.fitBounds(bounds, { padding: [30, 30], animate: !reducedMotion() });
+      moveMap(map, () => map.fitBounds(bounds, { padding: [30, 30], animate: !reducedMotion() }));
     } else fitAll();
   }
 
   function fitAll() {
     if (!map) return;
     const b = C.map.bbox;
-    if (b) map.fitBounds([[b.minLat, b.minLon], [b.maxLat, b.maxLon]], { padding: [24, 24] });
-    else if (homes().length) map.fitBounds(homes().map((h) => [h.lat, h.lon]), { padding: [40, 40], maxZoom: 17 });
-    else if (C.map.center) map.setView([C.map.center.lat, C.map.center.lon], C.map.zoom);
-    else map.setView([39.5, -98.35], 4);
+    const animate = !reducedMotion();
+    moveMap(map, () => {
+      if (b) map.fitBounds([[b.minLat, b.minLon], [b.maxLat, b.maxLon]], { padding: [24, 24], animate });
+      else if (homes().length) map.fitBounds(homes().map((h) => [h.lat, h.lon]), { padding: [40, 40], maxZoom: 17, animate });
+      else if (C.map.center) map.setView([C.map.center.lat, C.map.center.lon], C.map.zoom, { animate });
+      else map.setView([39.5, -98.35], 4, { animate });
+    });
   }
 
   function renderPins(visibleIds) {

@@ -7,6 +7,7 @@ import { statusOf, time12, nowInZone } from '../../public/assets/js/lib/time.js'
 import { planStops, orderGroup, haversine, applyOrder, moveStop, suggestNearby } from '../../public/assets/js/lib/route.js';
 import { createStore } from '../../public/assets/js/lib/store.js';
 import { maskRings, panLimit, WORLD } from '../../public/assets/js/lib/map-focus.js';
+import { moveMap } from '../../public/assets/js/lib/map-move.js';
 import { zoneStyle, symbolOf, pinHtml, cardHtml, selectedHtml } from '../../public/assets/js/lib/render.js';
 import { houseNumberOf } from '../../public/assets/js/lib/address.js';
 import { labelPoint, resolveOverlaps } from '../../public/assets/js/lib/zone-labels.js';
@@ -394,4 +395,44 @@ test('a backdrop click is a point outside the dialog box; its edges and padding 
   // Outside a browser there is no <dialog>: nothing is detected and nothing is bound.
   assert.equal(nativeClosedBy, false);
   assert.doesNotThrow(() => lightDismiss(null));
+});
+
+/** The part of a Leaflet map moveMap relies on: `_animatingZoom` while a zoom runs, then one 'moveend'. */
+function fakeMap() {
+  let waiting = [];
+  return {
+    _animatingZoom: false,
+    view: null,
+    once(type, fn) { assert.equal(type, 'moveend'); waiting.push(fn); },
+    zoomTo(view) { if (this._animatingZoom) return; this.view = view; this._animatingZoom = true; }, // Leaflet drops it, silently
+    moveend({ still = false } = {}) { this._animatingZoom = still; const now = waiting; waiting = []; now.forEach((fn) => fn()); },
+    get listeners() { return waiting.length; },
+  };
+}
+
+test('a map move runs at once when no zoom is running', () => {
+  const map = fakeMap();
+  moveMap(map, () => map.zoomTo('one home'));
+  assert.equal(map.view, 'one home');
+  assert.equal(map.listeners, 0);
+});
+
+test('a map move asked for during a zoom runs when the zoom ends, and only the newest one does', () => {
+  const map = fakeMap();
+  const ran = [];
+  const go = (view) => moveMap(map, () => { ran.push(view); map.zoomTo(view); });
+  go('one home');
+  go('a zone');
+  go('everything');
+  assert.deepEqual(ran, ['one home'], 'the map is still zooming');
+  assert.equal(map.listeners, 1);
+  map.moveend({ still: true }); // a pan ended, the zoom has not
+  assert.deepEqual(ran, ['one home']);
+  map.moveend();
+  assert.deepEqual(ran, ['one home', 'everything']);
+  assert.equal(map.view, 'everything');
+  map.moveend();
+  assert.deepEqual(ran, ['one home', 'everything'], 'nothing is left to run');
+  go('one home');
+  assert.equal(map.view, 'one home', 'the next request runs at once again');
 });

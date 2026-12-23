@@ -16,6 +16,7 @@ import { seasonOf } from './lib/schedule.js';
 import { cardHtml, selectedHtml, esc } from './lib/render.js';
 import { readSharedLink } from './lib/share.js';
 import { initModals, openModal, closeModal, toast } from './lib/modal.js';
+import { moveMap } from './lib/map-move.js';
 import { initRegistration, openRegistration, openDispute } from './register.js';
 import { createRoutePanel } from './route-panel.js';
 import { createHomeMap } from './home-map.js';
@@ -140,7 +141,7 @@ function fitToResults({ delay = 0 } = {}) {
     if (!map) return;
     if (activeFilterCount(filters, T) === 0) { fitAll(); return; }
     const shown = visible().filter(isOpen);
-    if (shown.length) map.fitBounds(shown.map((h) => [h.lat, h.lon]), { padding: [50, 50], maxZoom: 18, animate: !reducedMotion() });
+    if (shown.length) moveMap(map, () => map.fitBounds(shown.map((h) => [h.lat, h.lon]), { padding: [50, 50], maxZoom: 18, animate: !reducedMotion() }));
     else highlightZone(filters.zone || 'all');
   }, delay);
 }
@@ -155,7 +156,7 @@ function selectHome(id, { pan = true } = {}) {
   } else {
     panel.innerHTML = selectedHtml(h, ctx(), store.get().saved.includes(h.id));
     panel.classList.add('open');
-    if (view.map && pan) view.map.panTo([h.lat, h.lon], { animate: !reducedMotion() });
+    if (view.map && pan) moveMap(view.map, () => view.map.panTo([h.lat, h.lon], { animate: !reducedMotion() }));
     const card = document.querySelector(`.home-card[data-id="${h.id}"]`);
     if (card && card.scrollIntoView && innerWidth > 660) card.scrollIntoView({ block: 'nearest' });
     // Phones show the map above the list: bring the map (and the preview on it) into view.
@@ -191,7 +192,7 @@ function locate() {
   navigator.geolocation.getCurrentPosition((pos) => {
     here = { lat: pos.coords.latitude, lon: pos.coords.longitude };
     view.showMe(here);
-    if (view.map) view.map.setView([here.lat, here.lon], Math.max(view.map.getZoom(), 17));
+    if (view.map) moveMap(view.map, () => view.map.setView([here.lat, here.lon], Math.max(view.map.getZoom(), 17), { animate: !reducedMotion() }));
   }, () => toast('Could not get your location. The map works without it.'), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
 }
 
@@ -271,8 +272,8 @@ function bind() {
     fitToResults(); // no filters: the whole neighborhood (also where there are no phases)
   });
   $('#btnFit').addEventListener('click', () => { selectHome(null); fitAll(); });
-  $('#btnZoomIn').addEventListener('click', () => view.map && view.map.zoomIn());
-  $('#btnZoomOut').addEventListener('click', () => view.map && view.map.zoomOut());
+  $('#btnZoomIn').addEventListener('click', () => view.map && moveMap(view.map, () => view.map.zoomIn()));
+  $('#btnZoomOut').addEventListener('click', () => view.map && moveMap(view.map, () => view.map.zoomOut()));
   $('#btnLocate').addEventListener('click', locate);
   // Filters behind the "Filters" button start open when one of them is on.
   if (T.filters.some((f) => !f.quick && filters[f.key]) || filters.time !== 'any' || (T.choices || []).some((c) => filters[c.key] !== c.default)) {

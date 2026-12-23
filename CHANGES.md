@@ -1892,4 +1892,14 @@ so their `commit_ref` reads `consolidated`.
   commit_ref: "feature/playwright-1.66.1"
   author: "Lance Sandino"
   timestamp: "2026-12-23T07:38:06Z"
+- id: CU-20261223-02
+  type: fix
+  title: "0.19.10-beta.1: the map no longer ignores Reset, a filter or a button chosen while it is still zooming"
+  description: "Leaflet 1.9.4's _tryAnimatedZoom answers true and does nothing while another zoom animates (250 ms), whatever `animate` says, and _onZoomTransitionEnd moves the map back over a pan made meanwhile. Reset, the whole-neighborhood button, a second filter, a home chosen in the list, the location button and the zoom buttons were lost in that moment: the filters were cleared but the map stayed on the home it had zoomed to. lib/map-move.js (new) runs a move at once when no zoom is running, else after the zoom's moveend, and keeps only the newest waiting move; home.js, home-map.js and route-panel.js make every move through it. fitAll, the location button and the route's moves now also pass `animate: !reducedMotion()`, which the other moves already did. The WebKit test 'changing filters zooms the map' failed now and then for another reason: it read the zoom from the tiles in the page and Leaflet can leave the closer level's tiles underneath the current ones (the map itself was back at 16.5 in every failure); it now compares where the outline sits. No server, schema or data change."
+  impact: low
+  affected_modules: ["public/assets/js/lib/map-move.js", "public/assets/js/home.js", "public/assets/js/home-map.js", "public/assets/js/route-panel.js", "tests/js/lib.test.mjs", "tests/e2e/specs/public.spec.mjs", "VERSION", "README.md", "CHANGELOG.md", "DECISIONS.md"]
+  related_tests: ["tests/js/lib.test.mjs: a map move runs at once when no zoom is running; a map move asked for during a zoom runs when the zoom ends, and only the newest one does", "tests/e2e/specs/public.spec.mjs: Reset and the whole-neighborhood button work while the map is still zooming; changing filters zooms the map to the matching homes, and Reset shows the whole neighborhood again"]
+  commit_ref: "feature/map-moves-during-zoom"
+  author: "Lance Sandino"
+  timestamp: "2026-12-23T14:33:27Z"
 ```

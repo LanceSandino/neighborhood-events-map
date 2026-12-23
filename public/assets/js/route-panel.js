@@ -6,7 +6,7 @@
  *     from here. It is never walking directions (ADR 0007). The event type (d.type) supplies its words and stop notes.
  *     Where the event offers driving (route_modes, a configured provider), a drive-by tour joins the stops into one trip
  *     and its path comes only from the provider's driving profile; otherwise the stops stay an ordered list.
- * @dependencies lib/route.js, lib/render.js, lib/time.js, lib/filters.js, lib/api.js, lib/modal.js, events/index.js
+ * @dependencies lib/route.js, lib/render.js, lib/time.js, lib/filters.js, lib/api.js, lib/modal.js, lib/map-move.js, events/index.js
  */
 import { planStops, applyOrder, moveStop, suggestNearby } from './lib/route.js';
 import { esc } from './lib/render.js';
@@ -16,6 +16,7 @@ import { defaultFilters } from './lib/filters.js';
 import { eventType } from './events/index.js';
 import { api, withEvent } from './lib/api.js';
 import { toast } from './lib/modal.js';
+import { moveMap } from './lib/map-move.js';
 
 /**
  * @param {object} d  page context: C (community), store, shared (link state), homes(), visible(), isOpen(home),
@@ -217,7 +218,7 @@ export function createRoutePanel(d) {
       if (map) {
         if (pathLayer) pathLayer.remove();
         pathLayer = L.geoJSON(route.geometry, { style: { color: '#302a40', weight: 4, opacity: 0.75 } }).addTo(map);
-        map.fitBounds(pathLayer.getBounds(), { padding: [30, 30] });
+        moveMap(map, () => map.fitBounds(pathLayer.getBounds(), { padding: [30, 30], animate: !d.reducedMotion() }));
       }
       toast(`${route.notice} About ${Math.round(route.distance_m / 100) / 10} km.`, 6000);
     } catch (e) {
@@ -249,7 +250,7 @@ export function createRoutePanel(d) {
     const stops = plan.flatMap((g) => g.stops);
     if (!map || !stops.length) return;
     const here = $('#routeStart').value === 'here' ? d.here() : null;
-    map.fitBounds([...stops.map((h) => [h.lat, h.lon]), ...(here ? [[here.lat, here.lon]] : [])], { padding: [40, 40], maxZoom: 18 });
+    moveMap(map, () => map.fitBounds([...stops.map((h) => [h.lat, h.lon]), ...(here ? [[here.lat, here.lon]] : [])], { padding: [40, 40], maxZoom: 18, animate: !d.reducedMotion() }));
     const box = $('#mapPane').getBoundingClientRect();
     if (box.top < 0 || box.bottom > innerHeight) $('#mapPane').scrollIntoView({ block: innerWidth <= 660 ? 'start' : 'nearest', behavior: d.reducedMotion() ? 'auto' : 'smooth' });
   }

@@ -590,21 +590,68 @@ test('filters are icons with counts on every screen (names for screen readers); 
   }
 });
 
+/** Where the neighborhood's outline sits on the map: it tells the zoom and the place. (The tiles do not: Leaflet may keep old levels underneath.) */
+async function outlineOnMap(page) {
+  const [a, m] = await Promise.all([page.locator('path[stroke="#f07936"]').first().boundingBox(), page.locator('#map').boundingBox()]);
+  return { x: a.x - m.x, y: a.y - m.y, width: a.width, height: a.height };
+}
+/** The outline once the map has stopped moving. */
+async function settledOutline(page) {
+  let last = await outlineOnMap(page);
+  await expect.poll(async () => { const now = await outlineOnMap(page); const same = JSON.stringify(now) === JSON.stringify(last); last = now; return same; }, { intervals: [350] }).toBe(true);
+  return last;
+}
+function expectSameView(now, before, why) {
+  for (const k of ['x', 'y', 'width', 'height']) expect(Math.abs(now[k] - before[k]), `${why}: ${k} is ${now[k]}, was ${before[k]}`).toBeLessThanOrEqual(2);
+}
+
 test('changing filters zooms the map to the matching homes, and Reset shows the whole neighborhood again', async ({ page, request }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(DEMO + '/');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  // The zoom level is in every tile address (/z/x/y); the map keeps only the current level's tiles once it settles.
-  const zoom = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('img.leaflet-tile')].map((t) => Number((t.getAttribute('src') || '').match(/\/(\d+)\/\d+\/\d+(?:@2x)?\.png/)?.[1] || 0))));
-  await expect.poll(zoom).toBeGreaterThan(0);
+  await expect(page.locator('path.outside-mask')).toHaveCount(1);
   await page.waitForTimeout(800);
-  const before = await zoom();
+  const before = await settledOutline(page);
   const one = (await (await request.get(DEMO + '/api/homes')).json()).homes.find((h) => h.status === 'active');
   await page.locator('#search').fill(one.address);
   await expect(page.locator('#listCount')).toHaveText('1 showing');
-  await expect.poll(zoom, { timeout: 8000 }).toBeGreaterThan(before);
+  await expect.poll(async () => (await outlineOnMap(page)).width, { timeout: 8000 }).toBeGreaterThan(before.width * 1.1);
   await page.locator('#btnFilters').click(); // Reset sits in the expanded Filters panel
   await page.locator('#btnReset').click();
-  await expect.poll(zoom, { timeout: 8000 }).toBeLessThanOrEqual(before + 0.5);
+  await expect.poll(async () => (await outlineOnMap(page)).width, { timeout: 8000 }).toBeLessThanOrEqual(before.width + 2);
+  expectSameView(await settledOutline(page), before, 'after Reset');
+});
+
+test('Reset and the whole-neighborhood button work while the map is still zooming', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(DEMO + '/');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.locator('path.outside-mask')).toHaveCount(1);
+  await page.waitForTimeout(800);
+  const homes = (await (await request.get(DEMO + '/api/homes')).json()).homes.filter((h) => h.status === 'active');
+  const overview = await settledOutline(page);
+  /** Searches for one home and clicks `selector` in the moment the map starts to zoom to it. */
+  const interrupt = async (address, selector) => {
+    await page.evaluate((sel) => {
+      const pane = document.querySelector('.leaflet-map-pane');
+      window.interrupted = new Promise((resolve) => {
+        new MutationObserver((_, o) => {
+          if (!pane.classList.contains('leaflet-zoom-anim')) return;
+          o.disconnect();
+          document.querySelector(sel).click();
+          resolve(true);
+        }).observe(pane, { attributes: true, attributeFilter: ['class'] });
+      });
+    }, selector);
+    await page.locator('#search').fill(address);
+    expect(await page.evaluate(() => window.interrupted), 'the map zooms to the home').toBe(true);
+  };
+
+  await interrupt(homes[0].address, '#btnReset');
+  await expect(page.locator('#search')).toHaveValue('');
+  expectSameView(await settledOutline(page), overview, 'Reset during the zoom');
+  await interrupt(homes[0].address, '#btnFit');
+  expectSameView(await settledOutline(page), overview, 'the whole-neighborhood button during the zoom');
 });

@@ -6,6 +6,14 @@ Engineering change records (with regression-test anchors) live in `CHANGES.md`.
 
 ## [Unreleased]
 
+## [0.19.10-beta.1] - 2026-12-23
+
+A fix for the map staying zoomed in.
+
+### Fixed
+- **The map always follows your last choice.** Reset, a filter, a home in the list or a map button chosen while the map was still zooming could be ignored, and the map stayed where it was. Now it finishes the zoom and then does what you asked.
+- With "reduce motion" switched on, the map now jumps instead of gliding everywhere, also for Reset, the whole-neighborhood button, your location and your route.
+
 ## [0.19.9-beta.1] - 2026-12-22
 
 A security update. Nothing changes on the site: your events, homes and accounts stay exactly as they are.
