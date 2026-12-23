@@ -22,9 +22,28 @@ final class LockedSecurityFloorsTest extends TestCase
      * twig/twig 3.31.1 (23–24 November 2026): CVE-2026-133763 to CVE-2026-133768 and CVE-2026-133770 (sandbox
      * policy and allow-list bypasses), CVE-2026-133771 (missing autoescaping for a variable named like a macro
      * import) and CVE-2026-133772.
+     * twig/twig 3.32.1 (21 December 2026): CVE-2026-156285 to CVE-2026-156288 (autoescape strategy lost in embed
+     * blocks and macros, sandbox bypasses).
+     * Symfony 8.2.2 (16 December 2026), per package: the advisories composer audit listed for the 8.2.1 lock,
+     * among them remember-me and session handling (security-*), request parsing (http-foundation, http-kernel),
+     * route matching against access_control (routing) and outgoing mail (mailer, mime).
      */
     private const FLOORS = [
-        'twig/twig' => '3.31.1',
+        'twig/twig' => '3.32.1',
+        'symfony/browser-kit' => '8.2.2',
+        'symfony/cache' => '8.2.2',
+        'symfony/dom-crawler' => '8.2.2',
+        'symfony/error-handler' => '8.2.2',
+        'symfony/http-client' => '8.2.2',
+        'symfony/http-foundation' => '8.2.2',
+        'symfony/http-kernel' => '8.2.2',
+        'symfony/mailer' => '8.2.2',
+        'symfony/mime' => '8.2.2',
+        'symfony/monolog-bridge' => '8.2.2',
+        'symfony/routing' => '8.2.2',
+        'symfony/security-bundle' => '8.2.2',
+        'symfony/security-core' => '8.2.2',
+        'symfony/security-http' => '8.2.2',
     ];
 
     public function testLockedPackagesCarryTheirSecurityFixes(): void

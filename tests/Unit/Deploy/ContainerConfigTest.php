@@ -234,6 +234,16 @@ final class ContainerConfigTest extends TestCase
         self::assertTrue(version_compare(\PHP_VERSION, $fixed[$line], '>='), \PHP_VERSION.' lacks the November 2026 security fixes');
     }
 
+    /**
+     * PHP 8.5.14 (17 December 2026), among others: a filter_var() stack overflow on nested arrays, temporary files
+     * left behind by aborted requests (CVE-2024-8928) and DateTimeZone::getTransitions() looping
+     * (CVE-2026-150739). The daily check fails while a published image runs an older release of its line.
+     */
+    public function testPhpHasTheDecember2026SecurityFixes(): void
+    {
+        self::assertTrue(version_compare(\PHP_VERSION, '8.5.14', '>='), \PHP_VERSION.' lacks the December 2026 security fixes');
+    }
+
     /** Production images compile assertions out and keep argument values out of exception traces (php.ini-production). */
     public function testProductionPhpCompilesAssertionsOutAndHidesTraceArguments(): void
     {
@@ -423,9 +433,11 @@ final class ContainerConfigTest extends TestCase
     public function testRuntimeImagesNameTheDecember2026AlpineFixes(): void
     {
         $docker = self::read('Dockerfile');
-        foreach (['php-base', 'nginx'] as $stage) {
+        // BusyBox: CVE-2026-124747 came later in December; its fix is 1.38.0-r12 on Alpine 3.25 (PHP stage) and
+        // 1.37.0-r35 on Alpine 3.24 (nginx stage).
+        foreach (['php-base' => '1.38.0-r12', 'nginx' => '1.37.0-r35'] as $stage => $busybox) {
             self::assertSame(1, preg_match('~^FROM \S+ AS '.$stage.'\n(.*?)(?=^FROM |\z)~ms', $docker, $m), $stage);
-            foreach (["'busybox>=1.37.0-r32'", "'ssl_client>=1.37.0-r32'", "'libcrypto3>=3.5.10-r0'", "'libssl3>=3.5.10-r0'"] as $floor) {
+            foreach (["'busybox>=$busybox'", "'ssl_client>=$busybox'", "'libcrypto3>=3.5.10-r0'", "'libssl3>=3.5.10-r0'"] as $floor) {
                 self::assertMatchesRegularExpression('~apk add --no-cache [^\n]*'.preg_quote($floor, '~').'~', $m[1], $stage.' '.$floor);
             }
         }
@@ -439,12 +451,12 @@ final class ContainerConfigTest extends TestCase
         self::assertMatchesRegularExpression("~apk add --no-cache [^\n]*'libpq>=18\\.7-r0'~", $m[1]);
     }
 
-    /** SQLite 3.54.1 (CVE-2026-119373, -119374 and -119379): named in the PHP stage (the nginx image carries no SQLite). */
+    /** SQLite 3.54.1-r1 (CVE-2026-119373, -119374, -119379 and -119586): named in the PHP stage (the nginx image carries no SQLite). */
     public function testThePhpImageNamesTheFixedSqlite(): void
     {
         $docker = self::read('Dockerfile');
         self::assertSame(1, preg_match('~^FROM \S+ AS php-base\n(.*?)(?=^FROM |\z)~ms', $docker, $m));
-        self::assertMatchesRegularExpression("~apk add --no-cache [^\n]*'sqlite-libs>=3\\.54\\.1-r0'~", $m[1]);
+        self::assertMatchesRegularExpression("~apk add --no-cache [^\n]*'sqlite-libs>=3\\.54\\.1-r1'~", $m[1]);
     }
 
     /** Every place that names the PostgreSQL image (both services in compose.yaml, CI's service container) uses one digest. */

@@ -6,6 +6,19 @@ Engineering change records (with regression-test anchors) live in `CHANGES.md`.
 
 ## [Unreleased]
 
+## [0.19.9-beta.1] - 2026-12-22
+
+A security update. Nothing changes on the site: your events, homes and accounts stay exactly as they are.
+
+### Security
+- The site runs PHP's latest security release (8.5.14).
+- The framework (Symfony 8.2.2) and the page builder (Twig 3.32.1) have their December security fixes, in areas such as web request handling, sign-in sessions and outgoing email. Several concern features this site does not use.
+- The site's system software has the latest fixes, including SQLite (CVE-2026-119586) and BusyBox (CVE-2026-124747 and CVE-2026-38754).
+- The database software is updated to its newest build, which has a fix for the Kerberos library (CVE-2026-137717). One BusyBox fix is not in that build yet; the database is not reachable from the internet. Your data carries over unchanged.
+
+### Changed
+- The developer tools are up to date. Nothing changes on the site.
+
 ## [0.19.8-beta.1] - 2026-12-14
 
 A security update. Nothing changes on the site: your events, homes and accounts stay exactly as they are.

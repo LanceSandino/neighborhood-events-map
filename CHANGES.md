@@ -1872,4 +1872,14 @@ so their `commit_ref` reads `consolidated`.
   commit_ref: "feature/deps-2026-12-14"
   author: "Lance Sandino"
   timestamp: "2026-12-15T09:00:00Z"
+- id: CU-20261222-01
+  type: security
+  title: "0.19.9-beta.1: PHP 8.5.14, Symfony 8.2.2, Twig 3.32.1, BusyBox and SQLite floors, Docker's newest postgres:18-alpine"
+  description: "The daily Security checks failed on main: composer audit listed the 16 December Symfony advisories and the 21 December Twig advisories (CVE-2026-156285 to -156288), the published app images ran PHP 8.5.13 after 8.5.14, and the pinned PostgreSQL image had 5 HIGH findings. The PHP base moves to the 8.5.14 digest (5773ad51…); composer update symfony/* twig/* takes 8.2.2 for every Symfony package that has it, Twig 3.32.1 and monolog 3.14.0. Alpine floors: busybox/ssl_client 1.38.0-r12 (PHP stage, Alpine 3.25) and 1.37.0-r35 (nginx stage, Alpine 3.24) for CVE-2026-124747 and, on 3.24, CVE-2026-38754; sqlite-libs 3.54.1-r1 (CVE-2026-119586). compose.yaml and CI's service container move to Docker's newest postgres:18-alpine (8b91ad9f…, PostgreSQL 18.7, Alpine 3.25.1), which fixes the krb5 findings (CVE-2026-137717 and CVE-2026-144713) but still carries busybox 1.38.0-r9: CVE-2026-124747 (3 HIGH rows), so the PostgreSQL scan stays red until Docker rebuilds (D-20261110-01; no ignore added). postgres:19-alpine (6b82e2d3…) has exactly the same three findings, so a major upgrade would fix nothing. Tools: Mailpit 1.35.1, setup-php 2.41.0, Playwright 1.66.0. No migration, no schema or data change."
+  impact: medium
+  affected_modules: ["Dockerfile", "composer.lock", "compose.yaml", "compose.dev.yaml", "compose.staging.yaml", ".github/workflows/ci.yml", "tests/e2e/package.json", "tests/e2e/package-lock.json", "bin/e2e.sh", "tests/Unit/Deploy/ContainerConfigTest.php", "tests/Unit/Deploy/LockedSecurityFloorsTest.php", "VERSION", "README.md", "CHANGELOG.md"]
+  related_tests: ["tests/Unit/Deploy/LockedSecurityFloorsTest.php", "tests/Unit/Deploy/ContainerConfigTest.php: testPhpHasTheDecember2026SecurityFixes, testRuntimeImagesNameTheDecember2026AlpineFixes, testThePhpImageNamesTheFixedSqlite, testEveryPostgresReferenceUsesTheSameDigest", "bin/smoke-prod-image.sh"]
+  commit_ref: "feature/security-2026-12-22"
+  author: "Lance Sandino"
+  timestamp: "2026-12-23T04:46:56Z"
 ```
