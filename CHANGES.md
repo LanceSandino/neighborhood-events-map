@@ -1882,4 +1882,14 @@ so their `commit_ref` reads `consolidated`.
   commit_ref: "feature/security-2026-12-22"
   author: "Lance Sandino"
   timestamp: "2026-12-23T04:46:56Z"
+- id: CU-20261223-01
+  type: chore
+  title: "Playwright 1.66.1 for the end-to-end tests"
+  description: "Dependabot PR #58 moved on to @playwright/test 1.66.1 after 0.19.9-beta.1 took 1.66.0. tests/e2e/package.json and the lock file, the Playwright image in bin/e2e.sh and the design render note move together. Test tooling only: no file of the site or its images changes, so no version bump."
+  impact: none
+  affected_modules: ["tests/e2e/package.json", "tests/e2e/package-lock.json", "bin/e2e.sh", "docs/design/icons-preview-render.mjs"]
+  related_tests: ["bin/e2e.sh (the full Playwright suite)"]
+  commit_ref: "feature/playwright-1.66.1"
+  author: "Lance Sandino"
+  timestamp: "2026-12-23T07:38:06Z"
 ```
