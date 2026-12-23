@@ -1885,9 +1885,9 @@ so their `commit_ref` reads `consolidated`.
 - id: CU-20261223-01
   type: chore
   title: "Playwright 1.66.1 for the end-to-end tests"
-  description: "Dependabot PR #58 moved on to @playwright/test 1.66.1 after 0.19.9-beta.1 took 1.66.0. tests/e2e/package.json and the lock file, the Playwright image in bin/e2e.sh and the design render note move together. Test tooling only: no file of the site or its images changes, so no version bump."
+  description: "Dependabot PR #58 moved on to @playwright/test 1.66.1 after 0.19.9-beta.1 took 1.66.0. tests/e2e/package.json and the lock file, the Playwright image in bin/e2e.sh and the design render note move together. The newer WebKit supports the standard line-clamp, so with the stylesheet's two declarations it reports the clamp there and leaves getComputedStyle().webkitLineClamp empty; the two-line note check now reads whichever the browser fills in. The clamp itself still renders two lines. Test tooling only: no file of the site or its images changes, so no version bump."
   impact: none
-  affected_modules: ["tests/e2e/package.json", "tests/e2e/package-lock.json", "bin/e2e.sh", "docs/design/icons-preview-render.mjs"]
+  affected_modules: ["tests/e2e/package.json", "tests/e2e/package-lock.json", "bin/e2e.sh", "docs/design/icons-preview-render.mjs", "tests/e2e/specs/public.spec.mjs"]
   related_tests: ["bin/e2e.sh (the full Playwright suite)"]
   commit_ref: "feature/playwright-1.66.1"
   author: "Lance Sandino"
