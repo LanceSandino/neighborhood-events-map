@@ -1,6 +1,23 @@
 # Test and verification report
 
-## Latest run — 2026-12-14, release 0.19.8-beta.1
+## Latest run — 2026-12-23, release 0.19.9-beta.1
+
+Security release (CU-20261222-01): PHP 8.5.14, Symfony 8.2.2, Twig 3.32.1, BusyBox and SQLite fixes in both runtime images, Docker's newest postgres:18-alpine. No migration.
+
+| Gate | Result |
+|---|---|
+| PHPUnit with coverage (dev image, PHP 8.5.14, PostgreSQL 18.7) | **OK — 739 tests, 18186 assertions**; lines 95.57 % |
+| PHPStan level 6 / `composer audit --locked` / migrations up-down-up | Clean / no advisories / passed |
+| node:test / importer tests / `npm audit` (e2e tools) | 69 passed / 49 passed / 0 vulnerabilities |
+| Trivy 0.76.1 on local prod builds, HIGH/CRITICAL, fixed only | App image **0**; nginx image **0** |
+| Trivy, PostgreSQL check | **3**: CVE-2026-124747 (BusyBox 1.38.0-r9) in Docker's newest postgres:18-alpine; postgres:19-alpine has the same three |
+| `bin/smoke-prod-image.sh` on local prod builds | **Passed** |
+| `scripts/smoke_session.py` | Passed |
+| Playwright on freshly created stacks | **243 passed**, 2 skipped (the two WebKit location tests, skipped by the spec), 0 failed (27.5 min) |
+
+The browser ran in its own network namespace, forwarding to the stacks: a first run with `--network host` on a shared Docker host failed 3 tests (two showed `net::ERR_NETWORK_CHANGED` or a script that did not load for it; one sign-in request answered 503) and so did not run the 8 season tests that depend on them.
+
+## Run — 2026-12-14, release 0.19.8-beta.1
 
 Security and maintenance release (CU-20261214-01 to -03): SQLite 3.54.1 in the app image, Docker's 2026-12-10 postgres:18-alpine pinned by digest (D-20261214-02), Symfony 8.2.1, PHPUnit 13.5.2, Playwright 1.65.2, and an end-to-end suite that no longer depends on the day it runs (D-20261214-01). No migration.
 
