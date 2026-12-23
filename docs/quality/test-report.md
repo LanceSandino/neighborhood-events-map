@@ -1,6 +1,22 @@
 # Test and verification report
 
-## Latest run — 2026-12-23, release 0.19.9-beta.1
+## Latest run — 2026-12-23, release 0.19.10-beta.1
+
+A fix in the browser code (CU-20261223-02): the map no longer ignores Reset, a filter or a button chosen while it is still zooming. No server, schema or data change.
+
+| Gate | Result |
+|---|---|
+| The new browser test on the old code | **Failed in Chromium and WebKit**: after Reset the outline stayed where the zoom to one home had put it |
+| PHPUnit (dev image, PHP 8.5.14, PostgreSQL 18.7) | **OK — 739 tests, 18186 assertions** |
+| PHPStan level 6 / `composer audit --locked` | Clean / no advisories |
+| node:test / importer tests | 71 passed / 49 passed |
+| Trivy 0.76.1 on local prod builds, HIGH/CRITICAL, fixed only | App image **0**; nginx image **0** |
+| `bin/smoke-prod-image.sh` on local prod builds | **Passed** |
+| `scripts/smoke_session.py` | **13/13 passed** |
+| Playwright on freshly created stacks | **245 passed**, 2 skipped (the two WebKit location tests, skipped by the spec), 0 failed; Chromium and WebKit with the season tests ran on two separate sets of stacks at the same time |
+| The two map zoom tests, 30 times each in WebKit | **60 passed**, 0 failed |
+
+## Run — 2026-12-23, release 0.19.9-beta.1
 
 Security release (CU-20261222-01): PHP 8.5.14, Symfony 8.2.2, Twig 3.32.1, BusyBox and SQLite fixes in both runtime images, Docker's newest postgres:18-alpine. No migration.
 
